@@ -35,14 +35,16 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 </style>
 <script>
 (function(){
- var s=document.createElement('script');
- s.src='https://unpkg.com/mqtt/dist/mqtt.min.js';
- s.onerror=function(){
-  var f=document.createElement('script');
-  f.src='https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js';
-  document.head.appendChild(f);
- };
- document.head.appendChild(s);
+ window.mqttReady=new Promise(function(resolve){
+  function load(src,fallback){
+   var s=document.createElement('script');
+   s.src=src;
+   s.onload=function(){resolve(!!(window.mqtt&&typeof window.mqtt.connect==='function'))};
+   s.onerror=function(){if(fallback)load(fallback,'');else resolve(false)};
+   document.head.appendChild(s);
+  }
+  load('https://unpkg.com/mqtt/dist/mqtt.min.js','https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js');
+ });
 })();
 </script>
 </head>
@@ -58,12 +60,13 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 <section id="roleScreen" class="grid">
  <div class="panel">
   <h2>📱 Team phone</h2>
-  <p>Enter the 3-digit room code (484) from the conductor.</p>
+  <p>Enter the 3-digit room code (484-1) from the conductor.</p>
   <div class="row">
    <input id="roomCodeInput" class="code-input" inputmode="numeric" maxlength="3" placeholder="Room code" autocomplete="off">
    <button id="joinRoomButton" class="btn" type="button">Join room</button>
   </div>
-  <p id="joinStatus" class="small" aria-live="polite"></p>
+  <p class="small">For a phone to join, keep the conductor page open and make sure both devices have internet access.</p>
+  <p id="joinStatus" class="small" role="status" aria-live="polite" style="min-height:1.4em;font-weight:700"></p>
  </div>
  <div class="panel">
   <h2>🎙️ Conductor</h2>
@@ -274,7 +277,7 @@ function resetToHome(){
  status('Ready');
 }
 
-function openHost(){
+async function openHost(){
  const enteredPin=$('pinInput').value.trim();
  if(enteredPin!==HOST_PIN){msg('hostLoginStatus','Incorrect host PIN.');return}
  roomCode=FIXED_ROOM_CODE;
@@ -287,13 +290,18 @@ function openHost(){
  $('hostCodeBadge').textContent='Room code: '+roomCode;
  $('pinInput').value='';
  msg('hostLoginStatus','');
- status('Room 484 ready');
+ status('Room 484 ready · Connecting to phones…');
 
  setupBroadcastChannel('kelvion-quiz-room-'+roomCode,function(msgObj){
   if(role==='host'&&msgObj&&msgObj.channel==='to-host')handleHostMessage(msgObj.payload);
  });
 
- if(window.mqtt&&typeof window.mqtt.connect==='function'){
+ try{
+  const libraryReady=await Promise.race([
+   window.mqttReady||Promise.resolve(!!(window.mqtt&&typeof window.mqtt.connect==='function')),
+   new Promise(resolve=>setTimeout(()=>resolve(false),10000))
+  ]);
+  if(libraryReady&&window.mqtt&&typeof window.mqtt.connect==='function'){
   try{
    client=mqtt.connect(BROKER_URL,{
     clientId:'kelvion-host-'+roomCode+'-'+Math.random().toString(36).slice(2,8),
@@ -302,9 +310,12 @@ function openHost(){
     connectTimeout:8000
    });
    client.on('connect',function(){
-    client.subscribe(topicHost(roomCode),{qos:1});
     status('Room 484 ready · Online');
-    broadcast();
+    client.subscribe(topicHost(roomCode),{qos:1},function(err){
+     if(err){status('Room 484 ready · Phone sync unavailable',true);return}
+     status('Room 484 ready · Online');
+     broadcast();
+    });
    });
    client.on('message',function(topic,buf){
     if(topic!==topicHost(roomCode))return;
@@ -312,13 +323,17 @@ function openHost(){
     handleHostMessage(d);
    });
    client.on('error',function(){
-    status('Room 484 ready · Local sync',true);
+    status('Room 484 ready · Phone sync problem',true);
    });
+   client.on('offline',function(){status('Room 484 ready · Reconnecting to phones…',true)});
   }catch(e){
-   status('Room 484 ready · Local sync',true);
+   status('Room 484 ready · Phone sync unavailable',true);
   }
- }else{
-  status('Room 484 ready · Local sync',true);
+  }else{
+   status('Room 484 ready · Same-browser only (connection library unavailable)',true);
+  }
+ }catch(e){
+  status('Room 484 ready · Phone sync unavailable',true);
  }
  renderHost();
 }
@@ -384,6 +399,8 @@ function handlePlayerPacket(d){
  if(!d||typeof d!=='object')return;
  if(d.type==='snapshot'){
   if(joinTimer){clearTimeout(joinTimer);joinTimer=null}
+  $('joinRoomButton').disabled=false;
+  $('joinRoomButton').textContent='Join room';
   state=d.state;
   claims=d.claims||{};
   myPlayer=(d.players&&d.players[clientId])||myPlayer||{clientId:clientId,teamId:'',names:'',answers:{},review:null};
@@ -408,17 +425,23 @@ function handlePlayerPacket(d){
   return;
  }
  if(d.type==='error'&&(!d.target||d.target===clientId)){
+  $('joinRoomButton').disabled=false;
+  $('joinRoomButton').textContent='Join room';
   msg('teamStatus',d.message);
   msg('joinStatus',d.message);
  }
 }
 
-function joinRoom(){
+async function joinRoom(){
+ const joinButton=$('joinRoomButton');
+ if(joinButton.disabled)return;
  const code=$('roomCodeInput').value.trim();
  if(code!==FIXED_ROOM_CODE){msg('joinStatus','Enter the 3-digit room code (484).');return}
  roomCode=code;role='player';clientId=getClientId();
  cleanConnections();
- msg('joinStatus','Connecting to room…');
+ joinButton.disabled=true;
+ joinButton.textContent='Connecting…';
+ msg('joinStatus','Connecting to room 484. Keep this page open…');
  status('Connecting…');
 
  setupBroadcastChannel('kelvion-quiz-room-'+roomCode,function(msgObj){
@@ -426,7 +449,12 @@ function joinRoom(){
  });
  sendToHost({type:'join',clientId:clientId});
 
- if(window.mqtt&&typeof window.mqtt.connect==='function'){
+ try{
+  const libraryReady=await Promise.race([
+   window.mqttReady||Promise.resolve(!!(window.mqtt&&typeof window.mqtt.connect==='function')),
+   new Promise(resolve=>setTimeout(()=>resolve(false),10000))
+  ]);
+  if(libraryReady&&window.mqtt&&typeof window.mqtt.connect==='function'){
   try{
    client=mqtt.connect(BROKER_URL,{
     clientId:'kelvion-player-'+clientId.slice(0,12)+'-'+Math.random().toString(36).slice(2,6),
@@ -435,7 +463,10 @@ function joinRoom(){
     connectTimeout:8000
    });
    client.on('connect',function(){
-    client.subscribe(topicAll(roomCode),{qos:1},function(){
+    msg('joinStatus','Connected to the game service. Waiting for the conductor…');
+    status('Connected · Waiting for room');
+    client.subscribe(topicAll(roomCode),{qos:1},function(err){
+     if(err){msg('joinStatus','Connected to the service, but could not join the room. Try again.');return}
      sendToHost({type:'join',clientId:clientId});
     });
    });
@@ -444,15 +475,23 @@ function joinRoom(){
     let d=null;try{d=JSON.parse(buf.toString())}catch(e){return}
     handlePlayerPacket(d);
    });
-  }catch(e){}
- }
+   client.on('error',function(){if(!state){msg('joinStatus','Phone connection is still trying. Check mobile internet or Wi-Fi.');status('Connection problem',true)}});
+   client.on('offline',function(){if(!state){msg('joinStatus','Waiting for the phone to reconnect to the game server…');status('Reconnecting…',true)}});
+  }catch(e){msg('joinStatus','Could not start the phone connection. Check internet access and tap Join room again.');status('Connection failed',true)}
+  }else{
+   msg('joinStatus','The connection library did not load. Check internet access and reload the GitHub Pages site.');
+   status('Connection library unavailable',true);
+  }
+ }catch(e){msg('joinStatus','Could not start the phone connection. Check internet access and tap Join room again.');status('Connection failed',true)}
 
  joinTimer=setTimeout(function(){
   if(!state){
-   msg('joinStatus','Room not found yet. Open Host with PIN 2026 first.');
-   status('Room not found',true);
+   msg('joinStatus','No reply from Room 484. Keep the conductor page open and check that both devices have internet access, then tap Join room again.');
+   status('Room connection timed out',true);
+   joinButton.disabled=false;
+   joinButton.textContent='Try again';
   }
- },5000);
+ },20000);
 }
 
 function drawTeamPicker(){
