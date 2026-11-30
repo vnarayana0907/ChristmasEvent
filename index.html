@@ -18,6 +18,7 @@ button{font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:not-all
 .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row .no-grow{flex:0 0 auto}
 input,textarea,select{width:100%}.code-input{max-width:190px;letter-spacing:.12em;font-weight:800;font-size:1.2rem}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:#edf5ef;border:1px solid #248453;color:#075b34;font-weight:700}
+.badge-big{font-size:1rem;padding:10px 16px}
 .badge-dark{background:#222;color:white;border-color:#444}.badge-warn{background:#fff2e7;border-color:#d77420;color:#7b3d00}
 .team-grid,.option-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:12px}
 .team-choice{color:#fff;border:0;min-height:64px;text-align:left}.team-choice.selected{outline:4px solid var(--yellow);outline-offset:2px}
@@ -26,12 +27,13 @@ input,textarea,select{width:100%}.code-input{max-width:190px;letter-spacing:.12e
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button.active{background:var(--yellow)}
 .question-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;background:#fff}.question-card label{display:block;font-weight:700;margin:8px 0 4px}
 textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px}
-.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:530px}th,td{padding:9px;border-bottom:1px solid var(--line);text-align:left}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:500px}th,td{padding:9px;border-bottom:1px solid var(--line);text-align:left}
 .status{min-width:70px;max-width:430px;overflow-wrap:anywhere}
+.feed-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px}
+.feed-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fafafa;display:flex;justify-content:space-between;align-items:center;gap:8px}
 @media(max-width:600px){.row>*{flex-basis:100%}.row .no-grow{flex:1}.code-input{max-width:none}.panel,.card{padding:16px}.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script>
-// Load MQTT with automatic CDN fallback
 (function(){
  var s=document.createElement('script');
  s.src='https://unpkg.com/mqtt/dist/mqtt.min.js';
@@ -46,18 +48,17 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 </head>
 <body>
 <header>
- <div><h1>🎄 Kelvion R&I Christmas Quiz</h1><p id="headerSubtitle">6 teams · 2 players per phone (12 players)</p></div>
+ <div><h1>🎄 Kelvion R&I Christmas Quiz</h1><p>6 teams · 2 players per phone (12 players)</p></div>
  <div class="row" style="width:auto;flex:0 1 auto">
   <span id="statusBadge" class="badge badge-dark status">Ready</span>
-  <button id="languageButton" class="no-grow" type="button">EN / DE</button>
   <button id="homeButton" class="no-grow hidden" type="button">Switch Role</button>
  </div>
 </header>
 <main>
 <section id="roleScreen" class="grid">
  <div class="panel">
-  <h2 id="phoneRoleTitle">📱 Team phone</h2>
-  <p id="phoneRoleDesc">Enter the 3-digit room code (484) from the conductor.</p>
+  <h2>📱 Team phone</h2>
+  <p>Enter the 3-digit room code (484) from the conductor.</p>
   <div class="row">
    <input id="roomCodeInput" class="code-input" inputmode="numeric" maxlength="3" placeholder="Room code" autocomplete="off">
    <button id="joinRoomButton" class="btn" type="button">Join room</button>
@@ -65,8 +66,8 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="joinStatus" class="small" aria-live="polite"></p>
  </div>
  <div class="panel">
-  <h2 id="hostRoleTitle">🎙️ Conductor</h2>
-  <p id="hostRoleDesc">Enter the host PIN to open Room 484 and run the quiz.</p>
+  <h2>🎙️ Conductor</h2>
+  <p>Enter the host PIN to open Room 484 and run the quiz.</p>
   <div class="row">
    <input id="pinInput" class="code-input" type="password" inputmode="numeric" maxlength="4" placeholder="Host PIN" autocomplete="off">
    <button id="startHostButton" class="btn" type="button">Open host</button>
@@ -77,8 +78,8 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 
 <section id="playerScreen" class="hidden">
  <div id="teamSetupCard" class="panel">
-  <div class="host-top"><h2 id="chooseTeamHeading">Choose your team</h2><span id="playerRoomBadge" class="badge">Room 484</span></div>
-  <p id="chooseTeamDesc">Enter both names, then choose one available team color.</p>
+  <div class="host-top"><h2>Choose your team</h2><span id="playerRoomBadge" class="badge">Room 484</span></div>
+  <p>Enter both names, then choose one available team color.</p>
   <input id="pairNamesInput" placeholder="Both names (e.g. Anna & Lukas)" autocomplete="off">
   <div id="playerTeamGrid" class="team-grid"></div>
   <button id="claimTeamButton" class="btn-green" style="margin-top:12px" type="button" disabled>Lock in team</button>
@@ -92,36 +93,57 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 
 <section id="hostScreen" class="hidden">
  <div class="panel">
-  <div class="host-top"><span id="hostCodeBadge" class="badge badge-dark">Room code: 484</span><span id="teamCountBadge" class="badge">0 / 6 teams</span></div>
+  <div class="host-top">
+   <span id="hostCodeBadge" class="badge badge-dark badge-big">Room code: 484</span>
+   <span id="teamCountBadge" class="badge badge-big">Locked in: 0 / 6 teams</span>
+  </div>
  </div>
  <nav class="tabs">
   <button id="liveTabButton" class="active" type="button">🎮 Live control</button>
   <button id="editTabButton" type="button">✏️ Questions</button>
   <button id="scoresTabButton" type="button">🏆 Results & CSV</button>
  </nav>
+
  <section id="liveTab" class="panel">
   <h2 id="stageTitle">Room ready</h2>
   <p id="stageSubtitle">Start when your teams are ready.</p>
   <div id="hostQuestionArea"></div>
   <div class="row">
    <button id="startQuestionButton" class="btn-green" type="button">🚀 Start Q1</button>
-   <button id="revealButton" class="btn hidden" type="button">👁 Reveal answer</button>
+   <button id="revealButton" class="btn hidden" type="button">👁 Reveal answer (Host only)</button>
    <button id="nextButton" class="btn hidden" type="button">Next</button>
    <button id="publishButton" class="btn-green hidden" type="button">🏆 Publish results</button>
   </div>
-  <h3 style="margin-top:20px">Teams</h3><div id="hostTeams"></div>
-  <button id="closeRoomButton" class="btn-red" style="margin-top:16px" type="button">Close room</button>
+
+  <h3 style="margin-top:22px">📊 Live Score Feed</h3>
+  <div id="liveScoreFeed" class="feed-list"></div>
+
+  <h3 style="margin-top:22px">👥 Locked-In Teams</h3>
+  <div id="hostTeams"></div>
+
+  <button id="closeRoomButton" class="btn-red" style="margin-top:18px" type="button">Close room</button>
  </section>
+
  <section id="editTab" class="panel hidden">
-  <h2>Edit questions</h2><p>Changes can be saved before Q1 starts.</p>
+  <div class="host-top">
+   <div>
+    <h2>Edit questions</h2>
+    <p>Add, delete, or edit questions and save before starting Q1.</p>
+   </div>
+   <button id="addQuestionButton" class="btn" type="button">+ Add question</button>
+  </div>
   <div id="questionEditor"></div>
-  <button id="saveQuestionsButton" class="btn-green" type="button">Save questions</button>
+  <div class="row" style="margin-top:12px">
+   <button id="saveQuestionsButton" class="btn-green" type="button">Save questions</button>
+  </div>
   <p id="editorStatus" class="small" aria-live="polite"></p>
  </section>
+
  <section id="scoresTab" class="panel hidden">
-  <h2>Leaderboard</h2><div class="table-wrap"><table><thead><tr><th>Rank</th><th>Team</th><th>Players</th><th>Score</th><th>Review</th></tr></thead><tbody id="leaderboardBody"></tbody></table></div>
+  <h2>Leaderboard</h2>
+  <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Team</th><th>Players</th><th>Score</th><th>Review</th></tr></thead><tbody id="leaderboardBody"></tbody></table></div>
   <button id="exportButton" class="btn" style="margin-top:12px" type="button">Download CSV</button>
-  <p id="resultsVisibilityNote" class="small">Players see the final results only after you publish them.</p>
+  <p class="small">Players see the final results only after you publish them.</p>
  </section>
 </section>
 </main>
@@ -134,78 +156,42 @@ const FIXED_ROOM_CODE='484';
 const BROKER_URL='wss://broker.emqx.io:8084/mqtt';
 
 const TEAMS=[
- {id:'crimson',en:'Crimson Red',de:'Karmesinrot',hex:'#c82026'},
- {id:'cobalt',en:'Cobalt Blue',de:'Kobaltblau',hex:'#2563eb'},
- {id:'emerald',en:'Emerald Green',de:'Smaragdgrün',hex:'#087443'},
- {id:'amber',en:'Amber Gold',de:'Bernsteingold',hex:'#d97706'},
- {id:'violet',en:'Royal Violet',de:'Königsviolett',hex:'#7c3aed'},
- {id:'cyan',en:'Arctic Cyan',de:'Arktis-Cyan',hex:'#0891b2'}
+ {id:'crimson',name:'Crimson Red',hex:'#c82026'},
+ {id:'cobalt',name:'Cobalt Blue',hex:'#2563eb'},
+ {id:'emerald',name:'Emerald Green',hex:'#087443'},
+ {id:'amber',name:'Amber Gold',hex:'#d97706'},
+ {id:'violet',name:'Royal Violet',hex:'#7c3aed'},
+ {id:'cyan',name:'Arctic Cyan',hex:'#0891b2'}
 ];
 
 const QUESTIONS=[
- {en:'In a gasketed plate heat exchanger, what is the main purpose of the herringbone corrugation?',de:'Was ist der Hauptzweck des Fischgrätenmusters in einem gedichteten Plattenwärmetauscher?',optsEn:['Create turbulence and add strength','Reduce gasket weight','Stop outside air','Reduce bolt torque'],optsDe:['Turbulenz erzeugen und Festigkeit erhöhen','Dichtungsgewicht reduzieren','Außenluft stoppen','Schraubenmoment reduzieren'],correct:0},
- {en:'Which elastomer is commonly selected for hot water and steam service?',de:'Welcher Elastomerwerkstoff wird häufig für Heißwasser und Dampf gewählt?',optsEn:['EPDM','NBR','Natural rubber','Silicone only'],optsDe:['EPDM','NBR','Naturkautschuk','Nur Silikon'],correct:0},
- {en:'Compared with a low-theta pattern, a high-theta pattern usually gives…',de:'Ein High-Theta-Muster bietet im Vergleich zu Low-Theta typischerweise…',optsEn:['Higher heat transfer and higher pressure drop','Lower heat transfer and lower pressure drop','No flow distribution','Only laminar flow'],optsDe:['Höheren Wärmeübergang und höheren Druckverlust','Niedrigeren Wärmeübergang und niedrigeren Druckverlust','Keine Strömungsverteilung','Nur laminare Strömung'],correct:0},
- {en:'Which Munich square hosts the Christkindlmarkt in front of the Neues Rathaus?',de:'Auf welchem Münchner Platz findet der Christkindlmarkt vor dem Neuen Rathaus statt?',optsEn:['Odeonsplatz','Marienplatz','Königsplatz','Sendlinger Tor'],optsDe:['Odeonsplatz','Marienplatz','Königsplatz','Sendlinger Tor'],correct:1},
- {en:'Why are plate heat exchangers used in data-center liquid-cooling systems?',de:'Warum werden Plattenwärmetauscher in Flüssigkeitskühlkreisläufen von Rechenzentren eingesetzt?',optsEn:['To separate IT coolant from facility water','To generate backup power','To humidify racks','To replace pumps'],optsDe:['Zur Trennung des IT-Kühlmittels vom Gebäudewasser','Zur Erzeugung von Notstrom','Zur Befeuchtung der Racks','Zum Ersatz von Pumpen'],correct:0},
- {en:'What is the purpose of a leak-detection groove around a plate port?',de:'Welchen Zweck hat die Leckagezone um einen Plattenanschluss?',optsEn:['Drain leakage visibly and help prevent mixing','Increase frame thickness','Cool the bolts','Store lubricant'],optsDe:['Leckage sichtbar ableiten und Vermischung vermeiden','Gestelldicke erhöhen','Schrauben kühlen','Schmierstoff speichern'],correct:0},
- {en:'Which drink is a German Christmas-market classic?',de:'Welches Getränk ist ein Klassiker auf deutschen Weihnachtsmärkten?',optsEn:['Glühwein','Federweißer','Radler','Apfelwein spritz'],optsDe:['Glühwein','Federweißer','Radler','Apfelwein-Schorle'],correct:0},
- {en:'Which stainless-steel grade contains molybdenum for improved pitting resistance?',de:'Welche Edelstahlsorte enthält Molybdän für bessere Lochkorrosionsbeständigkeit?',optsEn:['AISI 304','AISI 316L','AISI 430','S235 carbon steel'],optsDe:['AISI 304','AISI 316L','AISI 430','Baustahl S235'],correct:1},
- {en:'What does R&I mean in our team context?',de:'Wofür steht R&I in unserem Team?',optsEn:['Research & Innovation','Repair & Inspection','Routing & Installation','Risk & Insurance'],optsDe:['Research & Innovation','Repair & Inspection','Routing & Installation','Risk & Insurance'],correct:0},
- {en:'What happens at the Munich Rathaus-Glockenspiel at 11:00 and 12:00?',de:'Was passiert täglich um 11 und 12 Uhr am Münchner Rathaus-Glockenspiel?',optsEn:['It chimes and its figures perform','A cannon fires','The Isar lights up','The tower opens'],optsDe:['Es läutet und die Figuren tanzen','Eine Kanone feuert','Die Isar wird beleuchtet','Der Turm öffnet'],correct:0}
+ {q:'In a gasketed plate heat exchanger, what is the main purpose of the herringbone corrugation?',opts:['Create turbulence and add strength','Reduce gasket weight','Stop outside air','Reduce bolt torque'],correct:0},
+ {q:'Which elastomer is commonly selected for hot water and steam service?',opts:['EPDM','NBR','Natural rubber','Silicone only'],correct:0},
+ {q:'Compared with a low-theta pattern, a high-theta pattern usually gives…',opts:['Higher heat transfer and higher pressure drop','Lower heat transfer and lower pressure drop','No flow distribution','Only laminar flow'],correct:0},
+ {q:'Which Munich square hosts the Christkindlmarkt in front of the Neues Rathaus?',opts:['Odeonsplatz','Marienplatz','Königsplatz','Sendlinger Tor'],correct:1},
+ {q:'Why are plate heat exchangers used in data-center liquid-cooling systems?',opts:['To separate IT coolant from facility water','To generate backup power','To humidify racks','To replace pumps'],correct:0},
+ {q:'What is the purpose of a leak-detection groove around a plate port?',opts:['Drain leakage visibly and help prevent mixing','Increase frame thickness','Cool the bolts','Store lubricant'],correct:0},
+ {q:'Which drink is a German Christmas-market classic?',opts:['Glühwein','Federweißer','Radler','Apfelwein spritz'],correct:0},
+ {q:'Which stainless-steel grade contains molybdenum for improved pitting resistance?',opts:['AISI 304','AISI 316L','AISI 430','S235 carbon steel'],correct:1},
+ {q:'What does R&I mean in our team context?',opts:['Research & Innovation','Repair & Inspection','Routing & Installation','Risk & Insurance'],correct:0},
+ {q:'What happens at the Munich Rathaus-Glockenspiel at 11:00 and 12:00?',opts:['It chimes and its figures perform','A cannon fires','The Isar lights up','The tower opens'],correct:0}
 ];
 
-const REVIEW={en:"How's the quiz organized so far?",de:'Wie war das Quiz bisher organisiert?',enOpts:['Good','Too good','Excellent','Unbelievable'],deOpts:['Gut','Sehr gut','Ausgezeichnet','Unglaublich']};
-
-const T={
- en:{
-  sub:'6 teams · 2 players per phone (12 players)',
-  phoneTitle:'📱 Team phone',phoneDesc:'Enter the 3-digit room code (484) from the conductor.',roomPlaceholder:'Room code',joinBtn:'Join room',
-  hostTitle:'🎙️ Conductor',hostDesc:'Enter the host PIN to open Room 484 and run the quiz.',pinPlaceholder:'Host PIN',openBtn:'Open host',
-  chooseTeam:'Choose your team',chooseDesc:'Enter both names, then choose one available team color.',namesPlaceholder:'Both names (e.g. Anna & Lukas)',lockBtn:'Lock in team',
-  badCode:'Enter the 3-digit room code (484).',joining:'Connecting to room…',connected:'Connected',roomReady:'Room 484 ready',pin:'Incorrect host PIN.',
-  blocked:'External broker unreachable (local/same-browser mode still active).',notFound:'Room not found yet. Open Host with PIN 2026 first.',
-  teamTaken:'That color is already taken. Choose another.',needNames:'Enter both names and choose a color.',wait:'Your results will be out soon.',
-  ready:'Waiting for the conductor to start.',answer:'Choose one answer.',submitted:'Answer submitted. Wait for the conductor.',reviewDone:'Thank you for your feedback.'
- },
- de:{
-  sub:'6 Teams · 2 Spieler pro Handy (12 Spieler)',
-  phoneTitle:'📱 Team-Handy',phoneDesc:'Gib den 3-stelligen Raumcode (484) der Spielleitung ein.',roomPlaceholder:'Raumcode',joinBtn:'Raum beitreten',
-  hostTitle:'🎙️ Spielleitung',hostDesc:'Gib die Host-PIN ein, um Raum 484 zu öffnen.',pinPlaceholder:'Host-PIN',openBtn:'Host öffnen',
-  chooseTeam:'Team wählen',chooseDesc:'Gebt beide Namen ein und wählt eine verfügbare Teamfarbe.',namesPlaceholder:'Beide Namen (z. B. Anna & Lukas)',lockBtn:'Team festlegen',
-  badCode:'Gib den 3-stelligen Raumcode (484) ein.',joining:'Verbindung zum Raum wird hergestellt…',connected:'Verbunden',roomReady:'Raum 484 bereit',pin:'Falsche Host-PIN.',
-  blocked:'Externer Broker nicht erreichbar (lokaler Modus aktiv).',notFound:'Raum noch nicht offen. Zuerst Host mit PIN 2026 öffnen.',
-  teamTaken:'Diese Farbe ist bereits belegt. Wähle eine andere.',needNames:'Gib beide Namen ein und wähle eine Farbe.',wait:'Eure Ergebnisse folgen in Kürze.',
-  ready:'Warten auf den Start durch die Spielleitung.',answer:'Wähle eine Antwort.',submitted:'Antwort gesendet. Warte auf die Spielleitung.',reviewDone:'Danke für dein Feedback.'
- }
+const REVIEW={
+ q:"How's the quiz organized so far?",
+ opts:['Good','Too good','Excellent','Unbelievable']
 };
 
-let lang='en',role='',roomCode=FIXED_ROOM_CODE,client=null,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='',joinTimer=null;
+let role='',roomCode=FIXED_ROOM_CODE,client=null,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='',joinTimer=null;
 
-function tx(k){return T[lang][k]}
 function status(s,warn){STATUS.textContent=s;STATUS.className='badge '+(warn?'badge-warn':'badge-dark')}
 function msg(id,s){$(id).textContent=s||''}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function teamName(id){const t=TEAMS.find(x=>x.id===id);return t?(lang==='de'?t.de:t.en):id}
+function teamName(id){const t=TEAMS.find(x=>x.id===id);return t?t.name:id}
+function teamHex(id){const t=TEAMS.find(x=>x.id===id);return t?t.hex:'#475569'}
 
 function topicHost(code){return 'kelvion/ri/xmasquiz/2026/room/'+code+'/to-host'}
 function topicAll(code){return 'kelvion/ri/xmasquiz/2026/room/'+code+'/to-all'}
-
-function applyStaticLang(){
- $('headerSubtitle').textContent=tx('sub');
- $('phoneRoleTitle').textContent=tx('phoneTitle');
- $('phoneRoleDesc').textContent=tx('phoneDesc');
- $('roomCodeInput').placeholder=tx('roomPlaceholder');
- $('joinRoomButton').textContent=tx('joinBtn');
- $('hostRoleTitle').textContent=tx('hostTitle');
- $('hostRoleDesc').textContent=tx('hostDesc');
- $('pinInput').placeholder=tx('pinPlaceholder');
- $('startHostButton').textContent=tx('openBtn');
- $('chooseTeamHeading').textContent=tx('chooseTeam');
- $('chooseTeamDesc').textContent=tx('chooseDesc');
- $('pairNamesInput').placeholder=tx('namesPlaceholder');
- $('claimTeamButton').textContent=tx('lockBtn');
-}
 
 function getClientId(){
  let id='';
@@ -215,22 +201,32 @@ function getClientId(){
 }
 
 function initialState(){
- return {phase:'lobby',qIndex:-1,questions:JSON.parse(JSON.stringify(QUESTIONS)),scores:Object.fromEntries(TEAMS.map(t=>[t.id,0])),resultsPublished:false};
+ return {
+  phase:'lobby',
+  qIndex:-1,
+  questions:JSON.parse(JSON.stringify(QUESTIONS)),
+  scores:Object.fromEntries(TEAMS.map(t=>[t.id,0])),
+  resultsPublished:false
+ };
 }
 
 function publicState(){
  if(!state)return null;
  const out=JSON.parse(JSON.stringify(state));
- out.questions=out.questions.map(q=>({en:q.en,de:q.de,optsEn:q.optsEn,optsDe:q.optsDe}));
- if(out.phase==='reveal')out.revealedAnswer=state.questions[state.qIndex].correct;
- else delete out.revealedAnswer;
- if(out.phase!=='results'){out.scores={};out.resultsPublished=false}
- else out.teamNames=Object.fromEntries(Object.values(players).filter(p=>p.teamId).map(p=>[p.teamId,p.names]));
+ // Strip correct answers so participants never see them
+ out.questions=out.questions.map(q=>({q:q.q,opts:q.opts}));
+ delete out.revealedAnswer;
+ if(out.phase!=='results'){
+  out.scores={};
+  out.resultsPublished=false;
+ }else{
+  out.teamNames=Object.fromEntries(Object.values(players).filter(p=>p.teamId).map(p=>[p.teamId,p.names]));
+ }
  return out;
 }
 
 function claimSnapshot(){return Object.assign({},claims)}
-function playerSnapshot(){return Object.values(players).filter(p=>p.teamId).map(p=>({teamId:p.teamId,names:p.names,online:p.online,answers:p.answers||{},review:p.review||null}))}
+function lockedInPlayers(){return Object.values(players).filter(p=>p.teamId)}
 
 function setupBroadcastChannel(channelName,onMsg){
  if(bc){try{bc.close()}catch(e){}bc=null}
@@ -280,7 +276,7 @@ function resetToHome(){
 
 function openHost(){
  const enteredPin=$('pinInput').value.trim();
- if(enteredPin!==HOST_PIN){msg('hostLoginStatus',tx('pin'));return}
+ if(enteredPin!==HOST_PIN){msg('hostLoginStatus','Incorrect host PIN.');return}
  roomCode=FIXED_ROOM_CODE;
  cleanConnections();
  role='host';
@@ -288,10 +284,10 @@ function openHost(){
  players={};
  claims={};
  setView('hostScreen');
- $('hostCodeBadge').textContent='Join code: '+roomCode;
+ $('hostCodeBadge').textContent='Room code: '+roomCode;
  $('pinInput').value='';
  msg('hostLoginStatus','');
- status(tx('roomReady'));
+ status('Room 484 ready');
 
  setupBroadcastChannel('kelvion-quiz-room-'+roomCode,function(msgObj){
   if(role==='host'&&msgObj&&msgObj.channel==='to-host')handleHostMessage(msgObj.payload);
@@ -307,7 +303,7 @@ function openHost(){
    });
    client.on('connect',function(){
     client.subscribe(topicHost(roomCode),{qos:1});
-    status(tx('roomReady')+' · Online');
+    status('Room 484 ready · Online');
     broadcast();
    });
    client.on('message',function(topic,buf){
@@ -316,13 +312,13 @@ function openHost(){
     handleHostMessage(d);
    });
    client.on('error',function(){
-    status(tx('roomReady')+' · Local sync',true);
+    status('Room 484 ready · Local sync',true);
    });
   }catch(e){
-   status(tx('roomReady')+' · Local sync',true);
+   status('Room 484 ready · Local sync',true);
   }
  }else{
-  status(tx('roomReady')+' · Local sync',true);
+  status('Room 484 ready · Local sync',true);
  }
  renderHost();
 }
@@ -353,7 +349,7 @@ function handleHostMessage(d){
    return;
   }
   if(claims[team]&&claims[team]!==cid){
-   sendToAll({type:'error',target:cid,message:tx('teamTaken')});
+   sendToAll({type:'error',target:cid,message:'That color is already taken. Choose another.'});
    return;
   }
   if(p.teamId&&p.teamId!==team&&state.phase!=='lobby'){
@@ -397,13 +393,13 @@ function handlePlayerPacket(d){
   if(myPlayer&&myPlayer.teamId){
    $('teamSetupCard').classList.add('hidden');
    $('playerGameCard').classList.remove('hidden');
-   status(tx('connected'));
+   status('Connected');
    renderPlayer();
   }else{
    $('teamSetupCard').classList.remove('hidden');
    $('playerGameCard').classList.add('hidden');
    drawTeamPicker();
-   status(tx('chooseTeam'));
+   status('Choose your team');
   }
   return;
  }
@@ -419,10 +415,10 @@ function handlePlayerPacket(d){
 
 function joinRoom(){
  const code=$('roomCodeInput').value.trim();
- if(code!==FIXED_ROOM_CODE){msg('joinStatus',tx('badCode'));return}
+ if(code!==FIXED_ROOM_CODE){msg('joinStatus','Enter the 3-digit room code (484).');return}
  roomCode=code;role='player';clientId=getClientId();
  cleanConnections();
- msg('joinStatus',tx('joining'));
+ msg('joinStatus','Connecting to room…');
  status('Connecting…');
 
  setupBroadcastChannel('kelvion-quiz-room-'+roomCode,function(msgObj){
@@ -453,7 +449,7 @@ function joinRoom(){
 
  joinTimer=setTimeout(function(){
   if(!state){
-   msg('joinStatus',tx('notFound'));
+   msg('joinStatus','Room not found yet. Open Host with PIN 2026 first.');
    status('Room not found',true);
   }
  },5000);
@@ -467,7 +463,7 @@ function drawTeamPicker(){
   b.type='button';
   b.className='team-choice'+(selectedTeam===t.id?' selected':'');
   b.style.background=t.hex;
-  b.textContent=(lang==='de'?t.de:t.en)+' · '+(used?(lang==='de'?'Belegt':'Taken'):(lang==='de'?'Verfügbar':'Available'));
+  b.textContent=t.name+' · '+(used?'Taken':'Available');
   b.disabled=used;
   b.onclick=function(){selectedTeam=t.id;drawTeamPicker();$('claimTeamButton').disabled=!$('pairNamesInput').value.trim()};
   box.appendChild(b);
@@ -477,9 +473,9 @@ function drawTeamPicker(){
 
 function claimTeam(){
  const names=$('pairNamesInput').value.trim();
- if(!names||!selectedTeam){msg('teamStatus',tx('needNames'));return}
+ if(!names||!selectedTeam){msg('teamStatus','Enter both names and choose a color.');return}
  sendToHost({type:'claim',clientId:clientId,teamId:selectedTeam,names:names});
- msg('teamStatus','Reserving team…');
+ msg('teamStatus','Locking in team…');
 }
 
 function updatePlayerAnswer(answer){
@@ -490,17 +486,49 @@ function updatePlayerAnswer(answer){
  renderPlayer();
 }
 
-function startQuestion(){if(!state||state.phase!=='lobby')return;state.phase='question';state.qIndex=0;broadcast()}
+function startQuestion(){
+ if(!state||state.phase!=='lobby')return;
+ if(!state.questions.length){alert('Add at least one question first.');return}
+ state.phase='question';
+ state.qIndex=0;
+ broadcast();
+}
+
 function revealAnswer(){
  if(!state||state.phase!=='question')return;
  const q=state.questions[state.qIndex];
  const scores=Object.assign({},state.scores);
- Object.values(players).forEach(p=>{if(p.teamId&&Number(p.answers[state.qIndex])===q.correct)scores[p.teamId]=(scores[p.teamId]||0)+100});
- state.scores=scores;state.phase='reveal';broadcast();
+ Object.values(players).forEach(p=>{
+  if(p.teamId&&Number(p.answers[state.qIndex])===q.correct){
+   scores[p.teamId]=(scores[p.teamId]||0)+100;
+  }
+ });
+ state.scores=scores;
+ state.phase='reveal';
+ broadcast();
 }
-function advance(){if(!state||state.phase!=='reveal')return;if(state.qIndex+1<state.questions.length){state.qIndex++;state.phase='question'}else state.phase='review';broadcast()}
-function publishResults(){if(!state||state.phase!=='review')return;state.phase='results';state.resultsPublished=true;broadcast()}
-function answersCount(){return Object.values(players).filter(p=>p.teamId&&p.answers&&p.answers[state.qIndex]!==undefined).length}
+
+function advance(){
+ if(!state||state.phase!=='reveal')return;
+ if(state.qIndex+1<state.questions.length){
+  state.qIndex++;
+  state.phase='question';
+ }else{
+  state.phase='review';
+ }
+ broadcast();
+}
+
+function publishResults(){
+ if(!state||state.phase!=='review')return;
+ state.phase='results';
+ state.resultsPublished=true;
+ broadcast();
+}
+
+function answersCount(){
+ return Object.values(players).filter(p=>p.teamId&&p.answers&&p.answers[state.qIndex]!==undefined).length;
+}
 
 function sortedScores(){
  return TEAMS.map(t=>{
@@ -512,99 +540,181 @@ function sortedScores(){
 
 function phaseText(){
  if(!state)return '';
- if(state.phase==='lobby')return lang==='de'?'Warte auf die Teams. Starte, wenn alle bereit sind.':'Ready when your teams are. Start when everyone is ready.';
- if(state.phase==='question')return (lang==='de'?'Frage ':'Question ')+(state.qIndex+1)+' / '+state.questions.length+' · '+answersCount()+' / '+playerSnapshot().length+(lang==='de'?' beantwortet':' answered');
- if(state.phase==='reveal')return lang==='de'?'Antwort gezeigt':'Answer revealed';
- if(state.phase==='review')return lang==='de'?'Bewertung – Ergebnisse bleiben bis zur Freigabe verborgen.':'Review event · results stay hidden until you publish.';
- return lang==='de'?'Ergebnisse veröffentlicht.':'Results published.';
+ if(state.phase==='lobby')return 'Waiting for teams to lock in. Start when ready.';
+ if(state.phase==='question')return 'Question '+(state.qIndex+1)+' / '+state.questions.length+' · '+answersCount()+' / '+lockedInPlayers().length+' answered';
+ if(state.phase==='reveal')return 'Answer revealed to conductor · Scores updated';
+ if(state.phase==='review')return 'Feedback round · Final results stay hidden until published.';
+ return 'Results published.';
+}
+
+function renderLiveScoreFeed(){
+ const feed=$('liveScoreFeed');
+ if(!feed||!state)return;
+ const rows=sortedScores();
+ feed.innerHTML=rows.map((r,i)=>{
+  const locked=role==='host'&&Object.values(players).some(x=>x.teamId===r.team);
+  const label=r.name!=='—'?r.name:(locked?'Locked in':'Not locked in yet');
+  return '<div class="feed-item" style="border-left:5px solid '+teamHex(r.team)+'"><div><strong>#'+(i+1)+' '+esc(teamName(r.team))+'</strong><div class="small muted">'+esc(label)+'</div></div><strong>'+r.score+' pts</strong></div>';
+ }).join('');
 }
 
 function renderHost(){
  if(role!=='host'||!state)return;
- $('teamCountBadge').textContent=Object.keys(claims).length+' / '+TEAMS.length+' teams';
- $('hostCodeBadge').textContent='Join code: '+roomCode;
+ const lockedCount=Object.keys(claims).length;
+ $('teamCountBadge').textContent='Locked in: '+lockedCount+' / '+TEAMS.length+' teams';
+ $('hostCodeBadge').textContent='Room code: '+roomCode;
  $('stageSubtitle').textContent=phaseText();
+
  const q=state.questions[state.qIndex];
- $('stageTitle').textContent=state.phase==='lobby'?'Ready when your teams are':state.phase==='question'?'Question '+(state.qIndex+1)+' of '+state.questions.length:state.phase==='reveal'?'Answer revealed':state.phase==='review'?'Review event':'Results published';
+ $('stageTitle').textContent=
+  state.phase==='lobby'?'Ready when your teams are':
+  state.phase==='question'?'Question '+(state.qIndex+1)+' of '+state.questions.length:
+  state.phase==='reveal'?'Answer revealed (Conductor view)':
+  state.phase==='review'?'Feedback round':'Results published';
+
  $('hostQuestionArea').innerHTML='';
- if(q&&(state.phase==='question'||state.phase==='reveal'))$('hostQuestionArea').innerHTML='<h3>'+esc(lang==='de'?q.de:q.en)+'</h3><div class="option-grid">'+(lang==='de'?q.optsDe:q.optsEn).map((o,i)=>'<div class="option '+(state.phase==='reveal'&&i===q.correct?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(state.phase==='reveal'&&i===q.correct?' ✓':'')+'</div>').join('')+'</div>';
- if(state.phase==='review')$('hostQuestionArea').innerHTML='<h3>'+esc(lang==='de'?REVIEW.de:REVIEW.en)+'</h3><p>'+((lang==='de'?REVIEW.deOpts:REVIEW.enOpts).join(' · '))+'</p>';
+ if(q&&(state.phase==='question'||state.phase==='reveal')){
+  $('hostQuestionArea').innerHTML='<h3>'+esc(q.q)+'</h3><div class="option-grid">'+q.opts.map((o,i)=>
+   '<div class="option '+(state.phase==='reveal'&&i===q.correct?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(state.phase==='reveal'&&i===q.correct?' ✓':'')+'</div>'
+  ).join('')+'</div>';
+ }
+ if(state.phase==='review'){
+  $('hostQuestionArea').innerHTML='<h3>'+esc(REVIEW.q)+'</h3><p>'+esc(REVIEW.opts.join(' · '))+'</p>';
+ }
+
  const start=$('startQuestionButton'),rev=$('revealButton'),next=$('nextButton'),pub=$('publishButton');
  start.classList.toggle('hidden',state.phase!=='lobby');
  rev.classList.toggle('hidden',state.phase!=='question');
  next.classList.toggle('hidden',state.phase!=='reveal');
  pub.classList.toggle('hidden',state.phase!=='review');
- next.textContent=state.qIndex+1<state.questions.length?'Next question':'Start review';
+ next.textContent=state.qIndex+1<state.questions.length?'Next question':'Start feedback';
+
  $('hostTeams').innerHTML=TEAMS.map(t=>{
   const p=Object.values(players).find(x=>x.teamId===t.id);
-  return '<span class="badge '+(p?'':'badge-warn')+'" style="margin:3px;border-color:'+t.hex+'">'+esc(teamName(t.id))+': '+(p?esc(p.names):'Available')+'</span>';
+  return '<span class="badge '+(p?'':'badge-warn')+'" style="margin:3px;border-color:'+t.hex+'">'+esc(t.name)+': '+(p?'🔒 '+esc(p.names):'Open')+'</span>';
  }).join('');
+
+ renderLiveScoreFeed();
  renderLeaderboard();
 }
 
 function renderPlayer(){
  if(role!=='player'||!state)return;
- if(myPlayer&&myPlayer.teamId){$('playerTeamBadge').textContent=teamName(myPlayer.teamId)+' · '+myPlayer.names}
- else if(state.phase==='lobby'){$('playerTitle').textContent=tx('ready');return}
+ if(myPlayer&&myPlayer.teamId){
+  $('playerTeamBadge').textContent=teamName(myPlayer.teamId)+' · '+myPlayer.names;
+ }else if(state.phase==='lobby'){
+  $('playerTitle').textContent='Waiting for the conductor to start.';
+  return;
+ }
  const box=$('playerQuestionArea');if(!box)return;box.innerHTML='';
- if(!myPlayer||!myPlayer.teamId){$('playerTitle').textContent=tx('chooseTeam');return}
+ if(!myPlayer||!myPlayer.teamId){$('playerTitle').textContent='Choose your team';return}
  const p=myPlayer;
- if(state.phase==='lobby'){$('playerTitle').textContent=tx('ready');box.innerHTML='<p>'+tx('ready')+'</p>'}
- else if(state.phase==='question'){
-  const q=state.questions[state.qIndex],answered=p.answers&&p.answers[state.qIndex]!==undefined;
-  $('playerTitle').textContent=(lang==='de'?'Frage ':'Question ')+(state.qIndex+1)+' / '+state.questions.length;
-  box.innerHTML='<h3>'+esc(lang==='de'?q.de:q.en)+'</h3><div class="option-grid">'+(lang==='de'?q.optsDe:q.optsEn).map((o,i)=>'<button type="button" class="option" data-answer="'+i+'" '+(answered?'disabled':'')+'>'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')+'</div><p class="small">'+(answered?tx('submitted'):tx('answer'))+'</p>';
+
+ if(state.phase==='lobby'){
+  $('playerTitle').textContent='Waiting for the conductor to start.';
+  box.innerHTML='<p>Your team is locked in. Sit tight until Question 1 begins.</p>';
+ }else if(state.phase==='question'){
+  const q=state.questions[state.qIndex];
+  const answered=p.answers&&p.answers[state.qIndex]!==undefined;
+  $('playerTitle').textContent='Question '+(state.qIndex+1)+' / '+state.questions.length;
+  box.innerHTML='<h3>'+esc(q.q)+'</h3><div class="option-grid">'+q.opts.map((o,i)=>
+   '<button type="button" class="option" data-answer="'+i+'" '+(answered?'disabled':'')+'>'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>'
+  ).join('')+'</div><p class="small">'+(answered?'Answer submitted. Wait for the next question.':'Choose one answer.')+'</p>';
   box.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>updatePlayerAnswer(Number(b.dataset.answer)));
  }else if(state.phase==='reveal'){
-  const q=state.questions[state.qIndex],ix=state.revealedAnswer;
-  $('playerTitle').textContent=lang==='de'?'Antwort gezeigt':'Answer revealed';
-  box.innerHTML='<h3>'+esc(lang==='de'?q.de:q.en)+'</h3><p>'+esc(lang==='de'?'Richtige Antwort: ':'Correct answer: ')+'<strong>'+esc((lang==='de'?q.optsDe:q.optsEn)[ix])+'</strong></p>';
+  // Participants do not see the revealed answer during gameplay
+  const q=state.questions[state.qIndex];
+  $('playerTitle').textContent='Question '+(state.qIndex+1)+' complete';
+  box.innerHTML='<h3>'+esc(q.q)+'</h3><p>Answer locked in. Wait for the conductor to move to the next question.</p>';
  }else if(state.phase==='review'){
-  $('playerTitle').textContent=lang==='de'?REVIEW.de:REVIEW.en;
-  box.innerHTML='<p>'+tx('wait')+'</p>'+(p.review?'<p>'+tx('reviewDone')+'</p>':'<div class="option-grid">'+(lang==='de'?REVIEW.deOpts:REVIEW.enOpts).map((o,i)=>'<button type="button" class="option" data-review="'+(i+1)+'">'+(i+1)+'. '+esc(o)+'</button>').join('')+'</div>');
-  box.querySelectorAll('[data-review]').forEach(b=>b.onclick=function(){sendToHost({type:'review',clientId:clientId,value:Number(b.dataset.review)});myPlayer.review=Number(b.dataset.review);renderPlayer()});
+  $('playerTitle').textContent=REVIEW.q;
+  box.innerHTML='<p>Your results will be out soon.</p>'+(p.review?'<p>Thank you for your feedback.</p>':'<div class="option-grid">'+REVIEW.opts.map((o,i)=>
+   '<button type="button" class="option" data-review="'+(i+1)+'">'+(i+1)+'. '+esc(o)+'</button>'
+  ).join('')+'</div>');
+  box.querySelectorAll('[data-review]').forEach(b=>b.onclick=function(){
+   sendToHost({type:'review',clientId:clientId,value:Number(b.dataset.review)});
+   myPlayer.review=Number(b.dataset.review);
+   renderPlayer();
+  });
  }else if(state.phase==='results'){
-  $('playerTitle').textContent='🏆 '+(lang==='de'?'Endergebnis':'Final results');
-  box.innerHTML='<h3>'+esc(teamName(p.teamId))+' · '+esc(p.names)+'</h3><p>'+esc(lang==='de'?'Punkte: ':'Your score: ')+'<strong>'+Number(state.scores[p.teamId]||0)+'</strong></p>'+leaderboardHtml();
+  $('playerTitle').textContent='🏆 Final results';
+  box.innerHTML='<h3>'+esc(teamName(p.teamId))+' · '+esc(p.names)+'</h3><p>Your score: <strong>'+Number(state.scores[p.teamId]||0)+'</strong></p>'+leaderboardHtml();
  }
 }
 
 function leaderboardHtml(){
  if(!state||state.phase!=='results')return '';
- return '<div class="table-wrap"><table><thead><tr><th>Rank</th><th>Team</th><th>Players</th><th>Score</th></tr></thead><tbody>'+sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td></tr>').join('')+'</tbody></table></div>';
+ return '<div class="table-wrap"><table><thead><tr><th>Rank</th><th>Team</th><th>Players</th><th>Score</th></tr></thead><tbody>'+sortedScores().map((r,i)=>
+  '<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td></tr>'
+ ).join('')+'</tbody></table></div>';
 }
 
 function renderLeaderboard(){
  if(!state)return;
- $('leaderboardBody').innerHTML=sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+(r.review?(lang==='de'?REVIEW.deOpts:REVIEW.enOpts)[r.review-1]:'—')+'</td></tr>').join('');
+ $('leaderboardBody').innerHTML=sortedScores().map((r,i)=>
+  '<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+(r.review?REVIEW.opts[r.review-1]:'—')+'</td></tr>'
+ ).join('');
 }
 
-function renderEditor(){
+function readEditorForm(){
+ return Array.from(document.querySelectorAll('[data-q]')).map(card=>{
+  const opts=[];
+  for(let k=0;k<4;k++)opts.push(card.querySelector('[data-opt="'+k+'"]').value);
+  return {
+   q:card.querySelector('[data-field="q"]').value,
+   opts:opts,
+   correct:Number(card.querySelector('[data-field="correct"]').value)
+  };
+ });
+}
+
+function renderEditor(listOverride){
  if(!state)return;
- $('questionEditor').innerHTML=state.questions.map((q,i)=>{
-  let h='<div class="question-card" data-q="'+i+'"><h3>Question '+(i+1)+'</h3><label>English question</label><textarea data-field="en">'+esc(q.en)+'</textarea><label>German question</label><textarea data-field="de">'+esc(q.de)+'</textarea>';
-  for(let k=0;k<4;k++)h+='<div class="grid"><div><label>Answer '+String.fromCharCode(65+k)+' · English</label><input data-opt="en" data-index="'+k+'" value="'+esc(q.optsEn[k])+'"></div><div><label>Antwort '+String.fromCharCode(65+k)+' · Deutsch</label><input data-opt="de" data-index="'+k+'" value="'+esc(q.optsDe[k])+'"></div></div>';
-  h+='<label>Correct answer</label><select data-field="correct">';
+ const list=listOverride||state.questions;
+ $('questionEditor').innerHTML=list.map((q,i)=>{
+  let h='<div class="question-card" data-q="'+i+'"><div class="host-top"><h3>Question '+(i+1)+'</h3><button type="button" class="btn-red no-grow" data-delete="'+i+'">Delete</button></div><label>Question</label><textarea data-field="q">'+esc(q.q)+'</textarea><div class="grid">';
+  for(let k=0;k<4;k++){
+   h+='<div><label>Option '+String.fromCharCode(65+k)+'</label><input data-opt="'+k+'" value="'+esc(q.opts[k])+'"></div>';
+  }
+  h+='</div><label>Correct answer</label><select data-field="correct">';
   for(let k=0;k<4;k++)h+='<option value="'+k+'" '+(q.correct===k?'selected':'')+'>'+String.fromCharCode(65+k)+'</option>';
   h+='</select></div>';
   return h;
  }).join('');
+
+ $('questionEditor').querySelectorAll('[data-delete]').forEach(btn=>{
+  btn.onclick=function(){
+   if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before Q1.');return}
+   const idx=Number(btn.dataset.delete);
+   const current=readEditorForm();
+   current.splice(idx,1);
+   renderEditor(current);
+   msg('editorStatus','Question removed. Click "Save questions" to apply.');
+  };
+ });
+}
+
+function addQuestion(){
+ if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be added before Q1.');return}
+ const current=readEditorForm();
+ current.push({q:'',opts:['','','',''],correct:0});
+ renderEditor(current);
+ msg('editorStatus','New question added at the bottom. Fill it in and click "Save questions".');
 }
 
 function saveQuestions(){
  if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before Q1.');return}
- const next=Array.from(document.querySelectorAll('[data-q]')).map(card=>{
-  const q={en:card.querySelector('[data-field="en"]').value,de:card.querySelector('[data-field="de"]').value,optsEn:[],optsDe:[],correct:Number(card.querySelector('[data-field="correct"]').value)};
-  for(let k=0;k<4;k++){q.optsEn.push(card.querySelector('[data-opt="en"][data-index="'+k+'"]').value);q.optsDe.push(card.querySelector('[data-opt="de"][data-index="'+k+'"]').value)}
-  return q;
- });
- if(next.some(q=>!q.en.trim()||!q.de.trim()||q.optsEn.concat(q.optsDe).some(x=>!x.trim()))){msg('editorStatus','Fill in every question and answer.');return}
- state.questions=next;broadcast();msg('editorStatus','Questions saved.');
+ const next=readEditorForm();
+ if(!next.length){msg('editorStatus','Keep at least one question in the quiz.');return}
+ if(next.some(q=>!q.q.trim()||q.opts.some(x=>!x.trim()))){msg('editorStatus','Fill in every question and all four options.');return}
+ state.questions=next;
+ broadcast();
+ msg('editorStatus','Questions saved ('+next.length+' total).');
 }
 
 function csvExport(){
  const rows=[['Rank','Team','Players','Score','Review']];
- sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.review?(lang==='de'?REVIEW.deOpts:REVIEW.enOpts)[r.review-1]:'']));
+ sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.review?REVIEW.opts[r.review-1]:'']));
  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kelvion-christmas-quiz-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
@@ -625,22 +735,15 @@ $('startQuestionButton').onclick=startQuestion;
 $('revealButton').onclick=revealAnswer;
 $('nextButton').onclick=advance;
 $('publishButton').onclick=publishResults;
+$('addQuestionButton').onclick=addQuestion;
 $('saveQuestionsButton').onclick=saveQuestions;
 $('closeRoomButton').onclick=closeRoom;
 $('exportButton').onclick=csvExport;
 $('liveTabButton').onclick=function(){setTab('live')};
 $('editTabButton').onclick=function(){renderEditor();setTab('edit')};
 $('scoresTabButton').onclick=function(){renderLeaderboard();setTab('scores')};
-$('homeButton').onclick=function(){if(role==='host'||role==='player'){if(!confirm(lang==='de'?'Zurück zur Auswahl? Die Verbindung wird geschlossen.':'Return to role selection and disconnect?'))return}resetToHome()};
-$('languageButton').onclick=function(){
- lang=lang==='en'?'de':'en';
- $('languageButton').textContent=lang==='en'?'EN / DE':'DE / EN';
- applyStaticLang();
- if(role==='host')renderHost();
- if(role==='player'){drawTeamPicker();renderPlayer()}
-};
+$('homeButton').onclick=function(){if(role==='host'||role==='player'){if(!confirm('Return to role selection and disconnect?'))return}resetToHome()};
 
-applyStaticLang();
 status('Ready');
 </script>
 </body>
