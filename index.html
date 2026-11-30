@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kelvion R&I Christmas Quiz · 4</title>
+<title>Kelvion R&I Christmas Quiz</title>
 <style>
 :root{--black:#171717;--yellow:#ffe500;--green:#087443;--red:#c82026;--paper:#f5f5f1;--ink:#1d1d1b;--muted:#687078;--line:#d8d8d2;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif}body:before{content:"";display:block;height:7px;background:repeating-linear-gradient(135deg,var(--red) 0 16px,var(--yellow) 16px 32px,var(--green) 32px 48px,var(--black) 48px 64px)}
@@ -36,7 +36,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 </head>
 <body>
 <header>
- <div><h1>Kelvion R&I Christmas Quiz</h1><p>6 teams · 2 players per phone (12 players)</p></div>
+ <div><h1>🎄 Kelvion R&I Christmas Quiz</h1><p>6 teams · 2 players per phone (12 players)</p></div>
  <div class="row" style="width:auto;flex:0 1 auto">
   <span id="statusBadge" class="badge badge-dark status">Ready</span>
   <button id="homeButton" class="no-grow hidden" type="button">Switch Role</button>
@@ -45,7 +45,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 <main>
 <section id="roleScreen" class="grid">
  <div class="panel">
-  <h2>Team phone</h2>
+  <h2>📱 Team phone</h2>
   <p>Enter the 3-digit room code (484) from the conductor.</p>
   <div class="row">
    <input id="roomCodeInput" class="code-input" inputmode="numeric" maxlength="3" placeholder="Room code" autocomplete="off">
@@ -54,7 +54,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="joinStatus" class="small" aria-live="polite"></p>
  </div>
  <div class="panel">
-  <h2>Conductor</h2>
+  <h2>🎙️ Conductor</h2>
   <p>Enter the host PIN to open Room 484 and run the quiz.</p>
   <form id="hostForm" class="row" onsubmit="event.preventDefault(); openHost();">
    <input id="pinInput" class="code-input" type="password" inputmode="numeric" maxlength="4" placeholder="Host PIN" autocomplete="off">
@@ -87,9 +87,9 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   </div>
  </div>
  <nav class="tabs">
-  <button id="liveTabButton" class="active" type="button">Live control</button>
-  <button id="editTabButton" type="button">Questions</button>
-  <button id="scoresTabButton" type="button">Results & CSV</button>
+  <button id="liveTabButton" class="active" type="button">🎮 Live control</button>
+  <button id="editTabButton" type="button">✏️ Questions</button>
+  <button id="scoresTabButton" type="button">🏆 Results & CSV</button>
  </nav>
 
  <section id="liveTab" class="panel">
@@ -97,16 +97,16 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="stageSubtitle">Start when your teams are ready.</p>
   <div id="hostQuestionArea"></div>
   <div class="row">
-   <button id="startQuestionButton" class="btn-green" type="button">Start Q1</button>
-   <button id="revealButton" class="btn hidden" type="button">Reveal answer (Host only)</button>
+   <button id="startQuestionButton" class="btn-green" type="button">🚀 Start Q1</button>
+   <button id="revealButton" class="btn hidden" type="button">👁 Reveal answer (Host only)</button>
    <button id="nextButton" class="btn hidden" type="button">Next</button>
-   <button id="publishButton" class="btn-green hidden" type="button">Publish results</button>
+   <button id="publishButton" class="btn-green hidden" type="button">🏆 Publish results</button>
   </div>
 
-  <h3 style="margin-top:22px">Live Score Feed</h3>
+  <h3 style="margin-top:22px">📊 Live Score Feed</h3>
   <div id="liveScoreFeed" class="feed-list"></div>
 
-  <h3 style="margin-top:22px">Locked-In Teams</h3>
+  <h3 style="margin-top:22px">👥 Locked-In Teams</h3>
   <div id="hostTeams"></div>
 
   <button id="closeRoomButton" class="btn-red" style="margin-top:18px" type="button">Close room</button>
@@ -140,6 +140,9 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 const $=id=>document.getElementById(id);
 const HOST_PIN='2026';
 const FIXED_ROOM_CODE='484';
+// Paste your Firebase Realtime Database URL below (no trailing slash):
+// Example: 'https://kelvion-quiz-default-rtdb.europe-west1.firebasedatabase.app'
+const FIREBASE_DB_URL='';
 const STORAGE_KEY='kelvion_quiz_room_484_v1';
 
 const TEAMS=[
@@ -166,13 +169,43 @@ const QUESTIONS=[
 
 const REVIEW={q:"How's the quiz organized so far?",opts:['Good','Too good','Excellent','Unbelievable']};
 
-let role='',roomCode=FIXED_ROOM_CODE,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='';
+let role='',roomCode=FIXED_ROOM_CODE,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='',pollTimer=null,seenCmdIds=new Set(),lastSnapshotTs=0;
 
 function status(s,warn){const el=$('statusBadge');if(el){el.textContent=s;el.className='badge '+(warn?'badge-warn':'badge-dark')}}
 function msg(id,s){const el=$(id);if(el)el.textContent=s||''}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function teamName(id){const t=TEAMS.find(x=>x.id===id);return t?t.name:id}
 function teamHex(id){const t=TEAMS.find(x=>x.id===id);return t?t.hex:'#475569'}
+function hasFirebase(){return typeof FIREBASE_DB_URL==='string'&&FIREBASE_DB_URL.trim().startsWith('https://')}
+function dbBase(){return FIREBASE_DB_URL.trim().replace(/\/+$/,'')+'/rooms/room_'+roomCode}
+
+async function fbPut(path,data){
+ if(!hasFirebase())return false;
+ const res=await fetch(dbBase()+path+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(!res.ok)throw new Error('HTTP '+res.status);
+ return true;
+}
+
+async function fbPost(path,data){
+ if(!hasFirebase())return false;
+ const res=await fetch(dbBase()+path+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(!res.ok)throw new Error('HTTP '+res.status);
+ return true;
+}
+
+async function fbGet(path){
+ if(!hasFirebase())return null;
+ const res=await fetch(dbBase()+path+'.json',{cache:'no-store'});
+ if(!res.ok)throw new Error('HTTP '+res.status);
+ return await res.json();
+}
+
+async function fbDelete(path){
+ if(!hasFirebase())return false;
+ const res=await fetch(dbBase()+path+'.json',{method:'DELETE'});
+ if(!res.ok)throw new Error('HTTP '+res.status);
+ return true;
+}
 
 function getClientId(){
  let id='';
@@ -210,7 +243,11 @@ function readSharedSnapshot(){
 function broadcast(){
  if(role!=='host')return;
  const packet={type:'snapshot',ts:Date.now(),state:publicState(),claims:claimSnapshot(),players:players};
+ lastSnapshotTs=packet.ts;
  saveSharedSnapshot(packet);
+ if(hasFirebase()){
+  fbPut('/snapshot',packet).then(()=>status('Room 484 ready · Online')).catch(()=>status('Room 484 · Local only',true));
+ }
  renderHost();
 }
 
@@ -220,8 +257,13 @@ function setView(id){
  const hb=$('homeButton');if(hb)hb.classList.remove('hidden');
 }
 
+function stopPolling(){
+ if(pollTimer){clearInterval(pollTimer);pollTimer=null}
+}
+
 function resetToHome(){
- role='';state=null;players={};claims={};myPlayer=null;selectedTeam='';
+ stopPolling();
+ role='';state=null;players={};claims={};myPlayer=null;selectedTeam='';seenCmdIds=new Set();lastSnapshotTs=0;
  const pin=$('pinInput');if(pin)pin.value='';
  $('roleScreen').classList.remove('hidden');
  $('playerScreen').classList.add('hidden');
@@ -230,31 +272,75 @@ function resetToHome(){
  status('Ready');
 }
 
-function openHost(){
+async function pollHostCommands(){
+ if(role!=='host'||!hasFirebase())return;
+ try{
+  const cmds=await fbGet('/commands');
+  if(!cmds||typeof cmds!=='object')return;
+  let changed=false;
+  Object.entries(cmds).forEach(([key,cmd])=>{
+   if(!cmd||seenCmdIds.has(key))return;
+   seenCmdIds.add(key);
+   handleHostMessage(cmd,true);
+   changed=true;
+  });
+  if(changed)broadcast();
+ }catch(e){}
+}
+
+async function pollPlayerSnapshot(){
+ if(role!=='player'||!hasFirebase())return;
+ try{
+  const snap=await fbGet('/snapshot');
+  if(snap&&snap.type==='snapshot'&&Number(snap.ts||0)>lastSnapshotTs){
+   lastSnapshotTs=Number(snap.ts||0);
+   handlePlayerPacket(snap);
+  }else if(snap&&snap.type==='closed'){
+   handlePlayerPacket(snap);
+  }
+ }catch(e){}
+}
+
+async function openHost(){
  const pinEl=$('pinInput');
  const enteredPin=(pinEl?pinEl.value:'').trim();
  if(enteredPin!==HOST_PIN){msg('hostLoginStatus','Incorrect host PIN.');return}
+ stopPolling();
  roomCode=FIXED_ROOM_CODE;
  role='host';
  state=initialState();
  players={};
  claims={};
+ seenCmdIds=new Set();
  if(pinEl)pinEl.value='';
  msg('hostLoginStatus','');
  setView('hostScreen');
  $('hostCodeBadge').textContent='Room code: '+roomCode;
- status('Room 484 ready');
+
+ if(hasFirebase()){
+  status('Room 484 · Connecting online…');
+  try{
+   await fbDelete('/commands');
+   await fbPut('/snapshot',{type:'snapshot',ts:Date.now(),state:publicState(),claims:claimSnapshot(),players:players});
+   status('Room 484 ready · Online');
+   pollTimer=setInterval(pollHostCommands,1200);
+  }catch(e){
+   status('Room 484 · Local only (Firebase error)',true);
+  }
+ }else{
+  status('Room 484 · Local only (no DB URL)',true);
+ }
  broadcast();
 }
 
-function handleHostMessage(d){
+function handleHostMessage(d,skipBroadcast){
  if(role!=='host'||!state||!d||typeof d!=='object')return;
  const cid=String(d.clientId||'').slice(0,100);
  if(!cid)return;
  if(d.type==='join'){
   if(!players[cid])players[cid]={clientId:cid,teamId:'',names:'',answers:{},review:null,online:true};
   else players[cid].online=true;
-  broadcast();return;
+  if(!skipBroadcast)broadcast();return;
  }
  if(!players[cid])players[cid]={clientId:cid,teamId:'',names:'',answers:{},review:null,online:true};
  const p=players[cid];
@@ -266,17 +352,24 @@ function handleHostMessage(d){
   if(p.teamId&&p.teamId!==team&&state.phase!=='lobby'){saveSharedSnapshot({type:'error',ts:Date.now(),target:cid,message:'Team changes are closed after the quiz starts.'});return}
   if(p.teamId&&p.teamId!==team)delete claims[p.teamId];
   p.teamId=team;p.names=String(d.names||'').trim().slice(0,80);p.answers=p.answers||{};claims[team]=cid;
-  broadcast();return;
+  if(!skipBroadcast)broadcast();return;
  }
  if(d.type==='answer'){
   if(state.phase!=='question'||Number(d.qIndex)!==state.qIndex||!p.teamId||p.answers[state.qIndex]!==undefined)return;
   const ans=Number(d.answer);
   if(!Number.isInteger(ans)||ans<0||ans>3)return;
-  p.answers[state.qIndex]=ans;broadcast();return;
+  p.answers[state.qIndex]=ans;if(!skipBroadcast)broadcast();return;
  }
  if(d.type==='review'&&state.phase==='review'){
   const v=Number(d.value);
-  if(v>=1&&v<=4){p.review=v;broadcast()}
+  if(v>=1&&v<=4){p.review=v;if(!skipBroadcast)broadcast()}
+ }
+}
+
+function sendClientCommand(cmd){
+ saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:cmd});
+ if(hasFirebase()){
+  fbPost('/commands',cmd).catch(()=>{});
  }
 }
 
@@ -290,28 +383,51 @@ function handlePlayerPacket(d){
   msg('joinStatus','');
   if(myPlayer&&myPlayer.teamId){
    $('teamSetupCard').classList.add('hidden');$('playerGameCard').classList.remove('hidden');
-   status('Connected');renderPlayer();
+   status('Connected · Online');renderPlayer();
   }else{
    $('teamSetupCard').classList.remove('hidden');$('playerGameCard').classList.add('hidden');
    drawTeamPicker();status('Choose your team');
   }
   return;
  }
- if(d.type==='closed'){status('The conductor closed this room.',true);return}
+ if(d.type==='closed'){stopPolling();status('The conductor closed this room.',true);return}
  if(d.type==='error'&&(!d.target||d.target===clientId)){msg('teamStatus',d.message);msg('joinStatus',d.message)}
 }
 
-function joinRoom(){
+async function joinRoom(){
  const code=$('roomCodeInput').value.trim();
  if(code!==FIXED_ROOM_CODE){msg('joinStatus','Enter the 3-digit room code (484).');return}
- roomCode=code;role='player';clientId=getClientId();
- saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:{type:'join',clientId:clientId}});
- const snap=readSharedSnapshot();
- if(snap&&snap.type==='snapshot'){
-  handlePlayerPacket(snap);
- }else{
-  msg('joinStatus','Room 484 not opened on this browser yet.');
-  status('Room not found',true);
+ stopPolling();
+ roomCode=code;role='player';clientId=getClientId();lastSnapshotTs=0;
+ sendClientCommand({type:'join',clientId:clientId});
+
+ const localSnap=readSharedSnapshot();
+ if(localSnap&&localSnap.type==='snapshot'){
+  lastSnapshotTs=Number(localSnap.ts||0);
+  handlePlayerPacket(localSnap);
+ }
+
+ if(hasFirebase()){
+  msg('joinStatus','Connecting to Room 484…');
+  status('Connecting…');
+  try{
+   const remoteSnap=await fbGet('/snapshot');
+   if(remoteSnap&&remoteSnap.type==='snapshot'){
+    lastSnapshotTs=Number(remoteSnap.ts||0);
+    handlePlayerPacket(remoteSnap);
+   }else{
+    msg('joinStatus','Waiting for conductor to open Room 484…');
+   }
+   pollTimer=setInterval(pollPlayerSnapshot,1200);
+  }catch(e){
+   if(!state){
+    msg('joinStatus','Could not reach Room 484 online.');
+    status('Connection error',true);
+   }
+  }
+ }else if(!state){
+  msg('joinStatus','Room 484 not opened on this browser yet (add Firebase DB URL for cross-device sync).');
+  status('Local only',true);
  }
 }
 
@@ -331,12 +447,13 @@ function drawTeamPicker(){
 function claimTeam(){
  const names=$('pairNamesInput').value.trim();
  if(!names||!selectedTeam){msg('teamStatus','Enter both names and choose a color.');return}
- saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:{type:'claim',clientId:clientId,teamId:selectedTeam,names:names}});
+ sendClientCommand({type:'claim',clientId:clientId,teamId:selectedTeam,names:names});
+ msg('teamStatus','Locking in team…');
 }
 
 function updatePlayerAnswer(answer){
  if(!state||state.phase!=='question')return;
- saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:{type:'answer',clientId:clientId,qIndex:state.qIndex,answer:answer}});
+ sendClientCommand({type:'answer',clientId:clientId,qIndex:state.qIndex,answer:answer});
  myPlayer.answers=myPlayer.answers||{};myPlayer.answers[state.qIndex]=answer;renderPlayer();
 }
 
@@ -395,7 +512,7 @@ function renderPlayer(){
  }else if(state.phase==='review'){
   $('playerTitle').textContent=REVIEW.q;
   box.innerHTML='<p>Your results will be out soon.</p>'+(p.review?'<p>Thank you for your feedback.</p>':'<div class="option-grid">'+REVIEW.opts.map((o,i)=>'<button type="button" class="option" data-review="'+(i+1)+'">'+(i+1)+'. '+esc(o)+'</button>').join('')+'</div>');
-  box.querySelectorAll('[data-review]').forEach(b=>b.onclick=function(){saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:{type:'review',clientId:clientId,value:Number(b.dataset.review)}});myPlayer.review=Number(b.dataset.review);renderPlayer()});
+  box.querySelectorAll('[data-review]').forEach(b=>b.onclick=function(){sendClientCommand({type:'review',clientId:clientId,value:Number(b.dataset.review)});myPlayer.review=Number(b.dataset.review);renderPlayer()});
  }else if(state.phase==='results'){
   $('playerTitle').textContent='🏆 Final results';
   box.innerHTML='<h3>'+esc(teamName(p.teamId))+' · '+esc(p.names)+'</h3><p>Your score: <strong>'+Number(state.scores[p.teamId]||0)+'</strong></p>'+leaderboardHtml();
@@ -420,7 +537,7 @@ function addQuestion(){if(!state||state.phase!=='lobby'){msg('editorStatus','Que
 function saveQuestions(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before Q1.');return}const next=readEditorForm();if(!next.length){msg('editorStatus','Keep at least one question in the quiz.');return}if(next.some(q=>!q.q.trim()||q.opts.some(x=>!x.trim()))){msg('editorStatus','Fill in every question and all four options.');return}state.questions=next;broadcast();msg('editorStatus','Questions saved ('+next.length+' total).')}
 function csvExport(){const rows=[['Rank','Team','Players','Score','Review']];sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.review?REVIEW.opts[r.review-1]:'']));const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kelvion-christmas-quiz-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function setTab(name){['liveTab','editTab','scoresTab'].forEach(id=>$(id).classList.toggle('hidden',id!==name+'Tab'));[['liveTabButton','live'],['editTabButton','edit'],['scoresTabButton','scores']].forEach(x=>$(x[0]).classList.toggle('active',x[1]===name))}
-function closeRoom(){if(!confirm('Close this room now? Everyone will disconnect.'))return;saveSharedSnapshot({type:'closed',ts:Date.now()});resetToHome()}
+function closeRoom(){if(!confirm('Close this room now? Everyone will disconnect.'))return;saveSharedSnapshot({type:'closed',ts:Date.now()});if(hasFirebase())fbPut('/snapshot',{type:'closed',ts:Date.now()}).catch(()=>{});resetToHome()}
 
 if(typeof BroadcastChannel!=='undefined'){
  try{
