@@ -382,26 +382,45 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
  }
 
  function joinRoom(){
-  try{
-   const code=$('roomCodeInput').value.trim();
-   if(code!==FIXED_ROOM_CODE){msg('joinStatus','Enter the 3-digit room code (484).');return}
-   roomCode=code;role='player';clientId=getClientId();
-   cleanConnections();
-   msg('joinStatus','Connecting to Room 484…');
-   status('Waiting for room…');
+ try{
+  const code=$('roomCodeInput').value.trim();
+  if(code!==FIXED_ROOM_CODE){msg('joinStatus','Enter the 3-digit room code (484).');return}
+  roomCode=code;role='player';clientId=getClientId();
+  cleanConnections();
+  msg('joinStatus','Connecting to Room 484…');
+  status('Waiting for room…');
 
-   setupBroadcastChannel('kelvion-quiz-room-'+roomCode,function(msgObj){
-    if(role==='player'&&msgObj&&msgObj.channel==='to-all')handlePlayerPacket(msgObj.payload);
-   });
-   sendToHost({type:'join',clientId:clientId});
+  setupBroadcastChannel('kelvion-quiz-room-'+roomCode,function(msgObj){
+   if(role==='player'&&msgObj&&msgObj.channel==='to-all')handlePlayerPacket(msgObj.payload);
+  });
+  sendToHost({type:'join',clientId:clientId});
 
-   connectMqttWithFallback(
-    'player',
-    topicAll(roomCode),
-    function(){
-     msg('joinStatus','Connected to server · Waiting for Room 484 host…');
-     sendToHost({type:'join',clientId:clientId});
-    },
+  connectMqttWithFallback(
+   'player',
+   topicAll(roomCode),
+   function(){
+    msg('joinStatus','Connected to server · Waiting for Room 484 host…');
+    sendToHost({type:'join',clientId:clientId});
+   },
+   handlePlayerPacket,
+   function(reason){
+    if(!state){
+     msg('joinStatus','Offline mode ('+reason+'). Check Wi-Fi/hotspot or tap Join room to retry.');
+     status('Offline mode',true);
+    }
+   }
+  );
+
+  joinTimer=setTimeout(function(){
+   if(!state){
+    msg('joinStatus','No response from Room 484 yet. Make sure the conductor opened Room 484 with PIN 2026, then tap Join room to retry.');
+    status('Room connection timed out',true);
+   }
+  },10000);
+ }catch(err){
+  msg('joinStatus','Error: '+(err&&err.message?err.message:String(err)));
+ }
+},
     handlePlayerPacket,
     function(reason){
      if(!state){
