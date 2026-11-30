@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kelvion R&I Christmas Quiz99</title>
+<title>Kelvion R&I Christmas Quiz</title>
 <style>
 :root{--black:#171717;--yellow:#ffe500;--green:#087443;--red:#c82026;--paper:#f5f5f1;--ink:#1d1d1b;--muted:#687078;--line:#d8d8d2;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif}body:before{content:"";display:block;height:7px;background:repeating-linear-gradient(135deg,var(--red) 0 16px,var(--yellow) 16px 32px,var(--green) 32px 48px,var(--black) 48px 64px)}
@@ -274,7 +274,7 @@ function resetToHome(){
 async function pollHostCommands(){
  if(role!=='host')return;
  try{
-  const items=await relayFetchJsonLines(cmdTopic(),'5m');
+  const items=await relayFetchJsonLines(cmdTopic(),'all');
   let changed=false;
   items.forEach(item=>{
    if(!item||!item.payload)return;
@@ -291,7 +291,7 @@ async function pollHostCommands(){
 async function pollPlayerSnapshot(){
  if(role!=='player')return;
  try{
-  const items=await relayFetchJsonLines(hostTopic(),'5m');
+  const items=await relayFetchJsonLines(hostTopic(),'all');
   items.forEach(item=>{
    const d=item&&item.payload;
    if(!d||typeof d!=='object')return;
@@ -329,9 +329,11 @@ async function openHost(){
  renderHost();
 
  try{
+  const priorCmds=await relayFetchJsonLines(cmdTopic(),'all');
+  priorCmds.forEach(item=>{if(item&&item.id)seenMsgIds.add(item.id)});
   await relayPublish(hostTopic(),packet);
   status('Room 484 ready · Online');
-  pollTimer=setInterval(pollHostCommands,1500);
+  pollTimer=setInterval(pollHostCommands,1000);
  }catch(e){
   status('Room 484 · Local/browser only',true);
  }
@@ -384,6 +386,7 @@ function handlePlayerPacket(d){
   $('playerRoomBadge').textContent='Room '+roomCode;
   msg('joinStatus','');
   if(myPlayer&&myPlayer.teamId){
+   msg('teamStatus','');
    $('teamSetupCard').classList.add('hidden');$('playerGameCard').classList.remove('hidden');
    status(relayOnline?'Connected · Online':'Connected');renderPlayer();
   }else{
@@ -412,7 +415,7 @@ async function joinRoom(){
  msg('joinStatus','Connecting to Room 484…');
  status('Connecting…');
  try{
-  const items=await relayFetchJsonLines(hostTopic(),'5m');
+  const items=await relayFetchJsonLines(hostTopic(),'all');
   let found=false;
   items.forEach(item=>{
    const d=item&&item.payload;
@@ -425,7 +428,7 @@ async function joinRoom(){
   if(!found&&!state){
    msg('joinStatus','Waiting for conductor to open Room 484…');
   }
-  pollTimer=setInterval(pollPlayerSnapshot,1500);
+  pollTimer=setInterval(pollPlayerSnapshot,1000);
  }catch(e){
   if(!state){
    msg('joinStatus','Could not reach online relay from this network.');
@@ -447,11 +450,16 @@ function drawTeamPicker(){
  $('claimTeamButton').disabled=!selectedTeam||!$('pairNamesInput').value.trim();
 }
 
-function claimTeam(){
+async function claimTeam(){
  const names=$('pairNamesInput').value.trim();
  if(!names||!selectedTeam){msg('teamStatus','Enter both names and choose a color.');return}
- sendClientCommand({type:'claim',clientId:clientId,teamId:selectedTeam,names:names});
  msg('teamStatus','Locking in team…');
+ try{
+  await relayPublish(cmdTopic(),{type:'claim',clientId:clientId,teamId:selectedTeam,names:names});
+ }catch(e){
+  msg('teamStatus','Could not send team lock-in online.');
+ }
+ saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:{type:'claim',clientId:clientId,teamId:selectedTeam,names:names}});
 }
 
 function updatePlayerAnswer(answer){
