@@ -36,7 +36,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 </head>
 <body>
 <header>
- <div><h1>🎄 Kelvion R&I Christmas Quiz</h1><p>6 teams · 2 players per phone (12 players)</p></div>
+ <div><h1>Kelvion R&I Christmas Quiz</h1><p>6 teams · 2 players per phone (12 players)</p></div>
  <div class="row" style="width:auto;flex:0 1 auto">
   <span id="statusBadge" class="badge badge-dark status">Ready</span>
   <button id="homeButton" class="no-grow hidden" type="button">Switch Role</button>
@@ -45,7 +45,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 <main>
 <section id="roleScreen" class="grid">
  <div class="panel">
-  <h2>📱 Team phone</h2>
+  <h2>Team phone</h2>
   <p>Enter the 3-digit room code (484) from the conductor.</p>
   <div class="row">
    <input id="roomCodeInput" class="code-input" inputmode="numeric" maxlength="3" placeholder="Room code" autocomplete="off">
@@ -54,7 +54,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="joinStatus" class="small" aria-live="polite"></p>
  </div>
  <div class="panel">
-  <h2>🎙️ Conductor</h2>
+  <h2>Conductor</h2>
   <p>Enter the host PIN to open Room 484 and run the quiz.</p>
   <form id="hostForm" class="row" onsubmit="event.preventDefault(); openHost();">
    <input id="pinInput" class="code-input" type="password" inputmode="numeric" maxlength="4" placeholder="Host PIN" autocomplete="off">
@@ -87,9 +87,9 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   </div>
  </div>
  <nav class="tabs">
-  <button id="liveTabButton" class="active" type="button">🎮 Live control</button>
-  <button id="editTabButton" type="button">✏️ Questions</button>
-  <button id="scoresTabButton" type="button">🏆 Results & CSV</button>
+  <button id="liveTabButton" class="active" type="button">Live control</button>
+  <button id="editTabButton" type="button">Questions</button>
+  <button id="scoresTabButton" type="button">Results & CSV</button>
  </nav>
 
  <section id="liveTab" class="panel">
@@ -97,16 +97,16 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="stageSubtitle">Start when your teams are ready.</p>
   <div id="hostQuestionArea"></div>
   <div class="row">
-   <button id="startQuestionButton" class="btn-green" type="button">🚀 Start Q1</button>
-   <button id="revealButton" class="btn hidden" type="button">👁 Reveal answer (Host only)</button>
+   <button id="startQuestionButton" class="btn-green" type="button">Start Q1</button>
+   <button id="revealButton" class="btn hidden" type="button">Reveal answer (Host only)</button>
    <button id="nextButton" class="btn hidden" type="button">Next</button>
-   <button id="publishButton" class="btn-green hidden" type="button">🏆 Publish results</button>
+   <button id="publishButton" class="btn-green hidden" type="button">Publish results</button>
   </div>
 
-  <h3 style="margin-top:22px">📊 Live Score Feed</h3>
+  <h3 style="margin-top:22px">Live Score Feed</h3>
   <div id="liveScoreFeed" class="feed-list"></div>
 
-  <h3 style="margin-top:22px">👥 Locked-In Teams</h3>
+  <h3 style="margin-top:22px">Locked-In Teams</h3>
   <div id="hostTeams"></div>
 
   <button id="closeRoomButton" class="btn-red" style="margin-top:18px" type="button">Close room</button>
@@ -177,12 +177,19 @@ function teamHex(id){const t=TEAMS.find(x=>x.id===id);return t?t.hex:'#475569'}
 function hostTopic(){return 'kelvion_ri_xmas_2026_r'+roomCode+'_snap'}
 function cmdTopic(){return 'kelvion_ri_xmas_2026_r'+roomCode+'_cmd'}
 
-async function relayPublish(topic,obj){
+async function relayPublish(topic,obj,attempt){
+ const tries=attempt||1;
  const res=await fetch(NTFY_BASE+'/'+encodeURIComponent(topic),{
   method:'POST',
   body:JSON.stringify(obj)
  });
- if(!res.ok)throw new Error('HTTP '+res.status);
+ if(!res.ok){
+  if(tries<2){
+   await new Promise(r=>setTimeout(r,400));
+   return relayPublish(topic,obj,tries+1);
+  }
+  throw new Error('HTTP '+res.status);
+ }
  relayOnline=true;
 }
 
@@ -453,13 +460,14 @@ function drawTeamPicker(){
 async function claimTeam(){
  const names=$('pairNamesInput').value.trim();
  if(!names||!selectedTeam){msg('teamStatus','Enter both names and choose a color.');return}
+ const payload={type:'claim',clientId:clientId,teamId:selectedTeam,names:names};
  msg('teamStatus','Locking in team…');
+ saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:payload});
  try{
-  await relayPublish(cmdTopic(),{type:'claim',clientId:clientId,teamId:selectedTeam,names:names});
+  await relayPublish(cmdTopic(),payload);
  }catch(e){
-  msg('teamStatus','Could not send team lock-in online.');
+  msg('teamStatus','Could not send team lock-in online ('+(e&&e.message?e.message:'network error')+'). Tap "Lock in team" again to retry.');
  }
- saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:{type:'claim',clientId:clientId,teamId:selectedTeam,names:names}});
 }
 
 function updatePlayerAnswer(answer){
@@ -525,7 +533,7 @@ function renderPlayer(){
   box.innerHTML='<p>Your results will be out soon.</p>'+(p.review?'<p>Thank you for your feedback.</p>':'<div class="option-grid">'+REVIEW.opts.map((o,i)=>'<button type="button" class="option" data-review="'+(i+1)+'">'+(i+1)+'. '+esc(o)+'</button>').join('')+'</div>');
   box.querySelectorAll('[data-review]').forEach(b=>b.onclick=function(){sendClientCommand({type:'review',clientId:clientId,value:Number(b.dataset.review)});myPlayer.review=Number(b.dataset.review);renderPlayer()});
  }else if(state.phase==='results'){
-  $('playerTitle').textContent='🏆 Final results';
+  $('playerTitle').textContent='Final results';
   box.innerHTML='<h3>'+esc(teamName(p.teamId))+' · '+esc(p.names)+'</h3><p>Your score: <strong>'+Number(state.scores[p.teamId]||0)+'</strong></p>'+leaderboardHtml();
  }
 }
