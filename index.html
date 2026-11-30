@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kelvion R&I Christmas Quiz1</title>
+<title>Kelvion R&I Christmas Quiz</title>
 <style>
 :root{--black:#171717;--yellow:#ffe500;--green:#087443;--red:#c82026;--paper:#f5f5f1;--ink:#1d1d1b;--muted:#687078;--line:#d8d8d2;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif}body:before{content:"";display:block;height:7px;background:repeating-linear-gradient(135deg,var(--red) 0 16px,var(--yellow) 16px 32px,var(--green) 32px 48px,var(--black) 48px 64px)}
@@ -140,9 +140,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 const $=id=>document.getElementById(id);
 const HOST_PIN='2026';
 const FIXED_ROOM_CODE='484';
-// Paste your Firebase Realtime Database URL below (no trailing slash):
-// Example: 'https://kelvion-quiz-default-rtdb.europe-west1.firebasedatabase.app'
-const FIREBASE_DB_URL='';
+const NTFY_BASE='https://ntfy.sh';
 const STORAGE_KEY='kelvion_quiz_room_484_v1';
 
 const TEAMS=[
@@ -169,42 +167,43 @@ const QUESTIONS=[
 
 const REVIEW={q:"How's the quiz organized so far?",opts:['Good','Too good','Excellent','Unbelievable']};
 
-let role='',roomCode=FIXED_ROOM_CODE,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='',pollTimer=null,seenCmdIds=new Set(),lastSnapshotTs=0;
+let role='',roomCode=FIXED_ROOM_CODE,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='',pollTimer=null,seenMsgIds=new Set(),lastSnapshotTs=0,relayOnline=false;
 
 function status(s,warn){const el=$('statusBadge');if(el){el.textContent=s;el.className='badge '+(warn?'badge-warn':'badge-dark')}}
 function msg(id,s){const el=$(id);if(el)el.textContent=s||''}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function teamName(id){const t=TEAMS.find(x=>x.id===id);return t?t.name:id}
 function teamHex(id){const t=TEAMS.find(x=>x.id===id);return t?t.hex:'#475569'}
-function hasFirebase(){return typeof FIREBASE_DB_URL==='string'&&FIREBASE_DB_URL.trim().startsWith('https://')}
-function dbBase(){return FIREBASE_DB_URL.trim().replace(/\/+$/,'')+'/rooms/room_'+roomCode}
+function hostTopic(){return 'kelvion_ri_xmas_2026_r'+roomCode+'_snap'}
+function cmdTopic(){return 'kelvion_ri_xmas_2026_r'+roomCode+'_cmd'}
 
-async function fbPut(path,data){
- if(!hasFirebase())return false;
- const res=await fetch(dbBase()+path+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+async function relayPublish(topic,obj){
+ const res=await fetch(NTFY_BASE+'/'+encodeURIComponent(topic),{
+  method:'POST',
+  body:JSON.stringify(obj)
+ });
  if(!res.ok)throw new Error('HTTP '+res.status);
- return true;
+ relayOnline=true;
 }
 
-async function fbPost(path,data){
- if(!hasFirebase())return false;
- const res=await fetch(dbBase()+path+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+async function relayFetchJsonLines(topic,sinceParam){
+ const url=NTFY_BASE+'/'+encodeURIComponent(topic)+'/json?poll=1'+(sinceParam?'&since='+encodeURIComponent(sinceParam):'');
+ const res=await fetch(url,{cache:'no-store'});
  if(!res.ok)throw new Error('HTTP '+res.status);
- return true;
-}
-
-async function fbGet(path){
- if(!hasFirebase())return null;
- const res=await fetch(dbBase()+path+'.json',{cache:'no-store'});
- if(!res.ok)throw new Error('HTTP '+res.status);
- return await res.json();
-}
-
-async function fbDelete(path){
- if(!hasFirebase())return false;
- const res=await fetch(dbBase()+path+'.json',{method:'DELETE'});
- if(!res.ok)throw new Error('HTTP '+res.status);
- return true;
+ relayOnline=true;
+ const text=await res.text();
+ const items=[];
+ text.split(/\r?\n/).forEach(line=>{
+  const t=line.trim();
+  if(!t)return;
+  try{
+   const env=JSON.parse(t);
+   if(env&&env.event==='message'&&typeof env.message==='string'){
+    items.push({id:env.id||'',payload:JSON.parse(env.message)});
+   }
+  }catch(e){}
+ });
+ return items;
 }
 
 function getClientId(){
@@ -245,9 +244,9 @@ function broadcast(){
  const packet={type:'snapshot',ts:Date.now(),state:publicState(),claims:claimSnapshot(),players:players};
  lastSnapshotTs=packet.ts;
  saveSharedSnapshot(packet);
- if(hasFirebase()){
-  fbPut('/snapshot',packet).then(()=>status('Room 484 ready · Online')).catch(()=>status('Room 484 · Local only',true));
- }
+ relayPublish(hostTopic(),packet)
+  .then(()=>status('Room 484 ready · Online'))
+  .catch(()=>status('Room 484 · Local/browser only',true));
  renderHost();
 }
 
@@ -263,7 +262,7 @@ function stopPolling(){
 
 function resetToHome(){
  stopPolling();
- role='';state=null;players={};claims={};myPlayer=null;selectedTeam='';seenCmdIds=new Set();lastSnapshotTs=0;
+ role='';state=null;players={};claims={};myPlayer=null;selectedTeam='';seenMsgIds=new Set();lastSnapshotTs=0;relayOnline=false;
  const pin=$('pinInput');if(pin)pin.value='';
  $('roleScreen').classList.remove('hidden');
  $('playerScreen').classList.add('hidden');
@@ -273,15 +272,16 @@ function resetToHome(){
 }
 
 async function pollHostCommands(){
- if(role!=='host'||!hasFirebase())return;
+ if(role!=='host')return;
  try{
-  const cmds=await fbGet('/commands');
-  if(!cmds||typeof cmds!=='object')return;
+  const items=await relayFetchJsonLines(cmdTopic(),'5m');
   let changed=false;
-  Object.entries(cmds).forEach(([key,cmd])=>{
-   if(!cmd||seenCmdIds.has(key))return;
-   seenCmdIds.add(key);
-   handleHostMessage(cmd,true);
+  items.forEach(item=>{
+   if(!item||!item.payload)return;
+   const key=item.id||JSON.stringify(item.payload);
+   if(seenMsgIds.has(key))return;
+   seenMsgIds.add(key);
+   handleHostMessage(item.payload,true);
    changed=true;
   });
   if(changed)broadcast();
@@ -289,15 +289,20 @@ async function pollHostCommands(){
 }
 
 async function pollPlayerSnapshot(){
- if(role!=='player'||!hasFirebase())return;
+ if(role!=='player')return;
  try{
-  const snap=await fbGet('/snapshot');
-  if(snap&&snap.type==='snapshot'&&Number(snap.ts||0)>lastSnapshotTs){
-   lastSnapshotTs=Number(snap.ts||0);
-   handlePlayerPacket(snap);
-  }else if(snap&&snap.type==='closed'){
-   handlePlayerPacket(snap);
-  }
+  const items=await relayFetchJsonLines(hostTopic(),'5m');
+  items.forEach(item=>{
+   const d=item&&item.payload;
+   if(!d||typeof d!=='object')return;
+   if(d.type==='snapshot'&&Number(d.ts||0)>lastSnapshotTs){
+    lastSnapshotTs=Number(d.ts||0);
+    handlePlayerPacket(d);
+   }else if(d.type==='closed'&&Number(d.ts||0)>lastSnapshotTs){
+    lastSnapshotTs=Number(d.ts||0);
+    handlePlayerPacket(d);
+   }
+  });
  }catch(e){}
 }
 
@@ -311,26 +316,25 @@ async function openHost(){
  state=initialState();
  players={};
  claims={};
- seenCmdIds=new Set();
+ seenMsgIds=new Set();
  if(pinEl)pinEl.value='';
  msg('hostLoginStatus','');
  setView('hostScreen');
  $('hostCodeBadge').textContent='Room code: '+roomCode;
+ status('Room 484 · Connecting…');
 
- if(hasFirebase()){
-  status('Room 484 · Connecting online…');
-  try{
-   await fbDelete('/commands');
-   await fbPut('/snapshot',{type:'snapshot',ts:Date.now(),state:publicState(),claims:claimSnapshot(),players:players});
-   status('Room 484 ready · Online');
-   pollTimer=setInterval(pollHostCommands,1200);
-  }catch(e){
-   status('Room 484 · Local only (Firebase error)',true);
-  }
- }else{
-  status('Room 484 · Local only (no DB URL)',true);
+ const packet={type:'snapshot',ts:Date.now(),state:publicState(),claims:claimSnapshot(),players:players};
+ lastSnapshotTs=packet.ts;
+ saveSharedSnapshot(packet);
+ renderHost();
+
+ try{
+  await relayPublish(hostTopic(),packet);
+  status('Room 484 ready · Online');
+  pollTimer=setInterval(pollHostCommands,1500);
+ }catch(e){
+  status('Room 484 · Local/browser only',true);
  }
- broadcast();
 }
 
 function handleHostMessage(d,skipBroadcast){
@@ -368,9 +372,7 @@ function handleHostMessage(d,skipBroadcast){
 
 function sendClientCommand(cmd){
  saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:cmd});
- if(hasFirebase()){
-  fbPost('/commands',cmd).catch(()=>{});
- }
+ relayPublish(cmdTopic(),cmd).catch(()=>{});
 }
 
 function handlePlayerPacket(d){
@@ -383,7 +385,7 @@ function handlePlayerPacket(d){
   msg('joinStatus','');
   if(myPlayer&&myPlayer.teamId){
    $('teamSetupCard').classList.add('hidden');$('playerGameCard').classList.remove('hidden');
-   status('Connected · Online');renderPlayer();
+   status(relayOnline?'Connected · Online':'Connected');renderPlayer();
   }else{
    $('teamSetupCard').classList.remove('hidden');$('playerGameCard').classList.add('hidden');
    drawTeamPicker();status('Choose your team');
@@ -407,27 +409,28 @@ async function joinRoom(){
   handlePlayerPacket(localSnap);
  }
 
- if(hasFirebase()){
-  msg('joinStatus','Connecting to Room 484…');
-  status('Connecting…');
-  try{
-   const remoteSnap=await fbGet('/snapshot');
-   if(remoteSnap&&remoteSnap.type==='snapshot'){
-    lastSnapshotTs=Number(remoteSnap.ts||0);
-    handlePlayerPacket(remoteSnap);
-   }else{
-    msg('joinStatus','Waiting for conductor to open Room 484…');
+ msg('joinStatus','Connecting to Room 484…');
+ status('Connecting…');
+ try{
+  const items=await relayFetchJsonLines(hostTopic(),'5m');
+  let found=false;
+  items.forEach(item=>{
+   const d=item&&item.payload;
+   if(d&&d.type==='snapshot'&&Number(d.ts||0)>=lastSnapshotTs){
+    lastSnapshotTs=Number(d.ts||0);
+    handlePlayerPacket(d);
+    found=true;
    }
-   pollTimer=setInterval(pollPlayerSnapshot,1200);
-  }catch(e){
-   if(!state){
-    msg('joinStatus','Could not reach Room 484 online.');
-    status('Connection error',true);
-   }
+  });
+  if(!found&&!state){
+   msg('joinStatus','Waiting for conductor to open Room 484…');
   }
- }else if(!state){
-  msg('joinStatus','Room 484 not opened on this browser yet (add Firebase DB URL for cross-device sync).');
-  status('Local only',true);
+  pollTimer=setInterval(pollPlayerSnapshot,1500);
+ }catch(e){
+  if(!state){
+   msg('joinStatus','Could not reach online relay from this network.');
+   status('Local/offline only',true);
+  }
  }
 }
 
@@ -537,7 +540,7 @@ function addQuestion(){if(!state||state.phase!=='lobby'){msg('editorStatus','Que
 function saveQuestions(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before Q1.');return}const next=readEditorForm();if(!next.length){msg('editorStatus','Keep at least one question in the quiz.');return}if(next.some(q=>!q.q.trim()||q.opts.some(x=>!x.trim()))){msg('editorStatus','Fill in every question and all four options.');return}state.questions=next;broadcast();msg('editorStatus','Questions saved ('+next.length+' total).')}
 function csvExport(){const rows=[['Rank','Team','Players','Score','Review']];sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.review?REVIEW.opts[r.review-1]:'']));const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kelvion-christmas-quiz-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function setTab(name){['liveTab','editTab','scoresTab'].forEach(id=>$(id).classList.toggle('hidden',id!==name+'Tab'));[['liveTabButton','live'],['editTabButton','edit'],['scoresTabButton','scores']].forEach(x=>$(x[0]).classList.toggle('active',x[1]===name))}
-function closeRoom(){if(!confirm('Close this room now? Everyone will disconnect.'))return;saveSharedSnapshot({type:'closed',ts:Date.now()});if(hasFirebase())fbPut('/snapshot',{type:'closed',ts:Date.now()}).catch(()=>{});resetToHome()}
+function closeRoom(){if(!confirm('Close this room now? Everyone will disconnect.'))return;const p={type:'closed',ts:Date.now()};saveSharedSnapshot(p);relayPublish(hostTopic(),p).catch(()=>{});resetToHome()}
 
 if(typeof BroadcastChannel!=='undefined'){
  try{
