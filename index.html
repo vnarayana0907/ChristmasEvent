@@ -11,6 +11,15 @@ header{background:var(--black);color:#fff;border-bottom:7px solid var(--yellow);
 h1{font-size:clamp(1.25rem,3vw,1.8rem);margin:0}header p{margin:4px 0 0;color:#eee}main{width:min(1100px,calc(100% - 24px));margin:18px auto 48px}
 .panel,.card{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--yellow);border-radius:15px;padding:clamp(16px,3vw,24px);margin-bottom:16px;box-shadow:0 5px 18px #0000000a}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.role-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(240px,0.85fr);gap:14px;align-items:start}
+.team-hero-panel{padding:clamp(22px,3.5vw,32px)}
+.team-hero-panel h2{font-size:clamp(1.45rem,3vw,1.9rem)}
+.team-hero-panel .code-input{max-width:220px;font-size:1.35rem;padding:13px 15px}
+.conductor-compact-panel{padding:14px 16px;border-top-width:4px}
+.conductor-compact-panel h2{font-size:1rem;margin-bottom:4px}
+.conductor-compact-panel p{font-size:.85rem;margin:0 0 8px}
+.conductor-compact-panel input,.conductor-compact-panel button{min-height:38px;padding:8px 10px;font-size:.9rem}
+.conductor-compact-panel .code-input{max-width:120px;font-size:.95rem;letter-spacing:.08em}
 h2,h3,h4{margin-top:0}p{margin:6px 0 12px;color:var(--muted)}
 button,input,textarea,select{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px 13px;min-height:44px;background:#fff;color:var(--ink)}
 button{font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
@@ -31,7 +40,8 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 .status{min-width:70px;max-width:430px;overflow-wrap:anywhere}
 .feed-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px}
 .feed-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fafafa;display:flex;justify-content:space-between;align-items:center;gap:8px}
-@media(max-width:600px){.row>*{flex-basis:100%}.row .no-grow{flex:1}.code-input{max-width:none}.panel,.card{padding:16px}.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:780px){.role-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.row>*{flex-basis:100%}.row .no-grow{flex:1}.code-input{max-width:none}.conductor-compact-panel .code-input{max-width:none}.panel,.card{padding:16px}.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -43,22 +53,22 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
  </div>
 </header>
 <main>
-<section id="roleScreen" class="grid">
- <div class="panel">
-  <h2>Team phone</h2>
-  <p>Enter the 3-digit room code (484) from the conductor.</p>
+<section id="roleScreen" class="role-grid">
+ <div class="panel team-hero-panel">
+  <h2>Join as a Team</h2>
+  <p>Room <strong>484</strong> is ready—press Enter or tap Join room.</p>
   <div class="row">
-   <input id="roomCodeInput" class="code-input" inputmode="numeric" maxlength="3" placeholder="Room code" autocomplete="off">
+   <input id="roomCodeInput" class="code-input" inputmode="numeric" maxlength="3" value="484" placeholder="Room code" autocomplete="off">
    <button id="joinRoomButton" class="btn" type="button">Join room</button>
   </div>
   <p id="joinStatus" class="small" aria-live="polite"></p>
  </div>
- <div class="panel">
+ <div class="panel conductor-compact-panel">
   <h2>Conductor</h2>
-  <p>Enter the host PIN to open Room 484 and run the quiz.</p>
+  <p>Enter PIN to open Room 484.</p>
   <form id="hostForm" class="row" onsubmit="event.preventDefault(); openHost();">
-   <input id="pinInput" class="code-input" type="password" inputmode="numeric" maxlength="4" placeholder="Host PIN" autocomplete="off">
-   <button id="startHostButton" class="btn" type="submit">Open host</button>
+   <input id="pinInput" class="code-input" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" autocomplete="off">
+   <button id="startHostButton" class="btn no-grow" type="submit">Host</button>
   </form>
   <p id="hostLoginStatus" class="small" aria-live="polite"></p>
  </div>
@@ -142,15 +152,15 @@ const HOST_PIN='2026';
 const FIXED_ROOM_CODE='484';
 const FIREBASE_DB_URL='https://christmas-qui-default-rtdb.europe-west1.firebasedatabase.app';
 const STORAGE_KEY='kelvion_quiz_room_484_v1';
-const POLL_MS=1500;
+const POLL_MS=1200;
 
-const TEAMS = [
-  { id: 'grinches',    name: 'Grinches',    icon: '💚', hex: '#15803d' },
-  { id: 'humbugs',     name: 'Humbugs',     icon: '🎩', hex: '#52525b' },
-  { id: 'sleighers',   name: 'Sleighers',   icon: '🛷', hex: '#c62828' },
-  { id: 'elfies',      name: 'Elfies',      icon: '🧝', hex: '#7c3aed' },
-  { id: 'snowballs',   name: 'Snowballs',   icon: '⛄', hex: '#0284c7' },
-  { id: 'nutcrackers', name: 'Nutcrackers', icon: '🥜', hex: '#b7791f' }
+const TEAMS=[
+ {id:'crimson',name:'Crimson Red',hex:'#c82026'},
+ {id:'cobalt',name:'Cobalt Blue',hex:'#2563eb'},
+ {id:'emerald',name:'Emerald Green',hex:'#087443'},
+ {id:'amber',name:'Amber Gold',hex:'#d97706'},
+ {id:'violet',name:'Royal Violet',hex:'#7c3aed'},
+ {id:'cyan',name:'Arctic Cyan',hex:'#0891b2'}
 ];
 
 const QUESTIONS=[
@@ -168,7 +178,7 @@ const QUESTIONS=[
 
 const REVIEW={q:"How's the quiz organized so far?",opts:['Good','Too good','Excellent','Unbelievable']};
 
-let role='',roomCode=FIXED_ROOM_CODE,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='',pollTimer=null,seenCmdKeys=new Set(),lastSnapshotTs=0,cloudOnline=false;
+let role='',roomCode=FIXED_ROOM_CODE,bc=null,players={},claims={},clientId='',state=null,myPlayer=null,selectedTeam='',pollTimer=null,claimTimeoutTimer=null,seenCmdKeys=new Set(),lastSnapshotTs=0,cloudOnline=false;
 
 function status(s,warn){const el=$('statusBadge');if(el){el.textContent=s;el.className='badge '+(warn?'badge-warn':'badge-dark')}}
 function msg(id,s){const el=$(id);if(el)el.textContent=s||''}
@@ -261,12 +271,14 @@ function setView(id){
 
 function stopPolling(){
  if(pollTimer){clearInterval(pollTimer);pollTimer=null}
+ if(claimTimeoutTimer){clearTimeout(claimTimeoutTimer);claimTimeoutTimer=null}
 }
 
 function resetToHome(){
  stopPolling();
  role='';state=null;players={};claims={};myPlayer=null;selectedTeam='';seenCmdKeys=new Set();lastSnapshotTs=0;cloudOnline=false;
  const pin=$('pinInput');if(pin)pin.value='';
+ const rc=$('roomCodeInput');if(rc&&!rc.value.trim())rc.value=FIXED_ROOM_CODE;
  $('roleScreen').classList.remove('hidden');
  $('playerScreen').classList.add('hidden');
  $('hostScreen').classList.add('hidden');
@@ -332,10 +344,10 @@ async function openHost(){
    status('Room 484 ready · Cloud');
    pollTimer=setInterval(pollHostCommands,POLL_MS);
   }catch(e){
-   status('Room 484 · Local only',true);
+   status('Room 484 · Cloud error ('+(e&&e.message?e.message:'check rules/URL')+')',true);
   }
  }else{
-  status('Room 484 · Local only (add DB URL for 8 phones)',true);
+  status('Room 484 · Local only',true);
  }
 }
 
@@ -388,6 +400,7 @@ function handlePlayerPacket(d){
   $('playerRoomBadge').textContent='Room '+roomCode;
   msg('joinStatus','');
   if(myPlayer&&myPlayer.teamId){
+   if(claimTimeoutTimer){clearTimeout(claimTimeoutTimer);claimTimeoutTimer=null}
    msg('teamStatus','');
    $('teamSetupCard').classList.add('hidden');$('playerGameCard').classList.remove('hidden');
    status(cloudOnline?'Connected · Cloud':'Connected');renderPlayer();
@@ -398,7 +411,10 @@ function handlePlayerPacket(d){
   return;
  }
  if(d.type==='closed'){stopPolling();status('The conductor closed this room.',true);return}
- if(d.type==='error'&&(!d.target||d.target===clientId)){msg('teamStatus',d.message);msg('joinStatus',d.message)}
+ if(d.type==='error'&&(!d.target||d.target===clientId)){
+  if(claimTimeoutTimer){clearTimeout(claimTimeoutTimer);claimTimeoutTimer=null}
+  msg('teamStatus',d.message);msg('joinStatus',d.message)
+ }
 }
 
 async function joinRoom(){
@@ -428,7 +444,7 @@ async function joinRoom(){
    pollTimer=setInterval(pollPlayerSnapshot,POLL_MS);
   }catch(e){
    if(!state){
-    msg('joinStatus','Could not reach Room 484 online.');
+    msg('joinStatus','Could not reach Room 484 online ('+(e&&e.message?e.message:'network error')+').');
     status('Connection error',true);
    }
   }
@@ -454,14 +470,20 @@ function drawTeamPicker(){
 async function claimTeam(){
  const names=$('pairNamesInput').value.trim();
  if(!names||!selectedTeam){msg('teamStatus','Enter both names and choose a color.');return}
+ if(claimTimeoutTimer){clearTimeout(claimTimeoutTimer);claimTimeoutTimer=null}
  const payload={type:'claim',clientId:clientId,teamId:selectedTeam,names:names};
  msg('teamStatus','Locking in team…');
  saveSharedSnapshot({type:'client-cmd',ts:Date.now(),cmd:payload});
  if(hasFirebase()){
   try{
    await fbPost('/commands',payload);
+   claimTimeoutTimer=setTimeout(function(){
+    if(role==='player'&&(!myPlayer||!myPlayer.teamId)){
+     msg('teamStatus','Sent to cloud, still waiting for Conductor to confirm. Check that Conductor (PIN 2026) is open and showing "Room 484 ready · Cloud", or tap "Lock in team" again.');
+    }
+   },5000);
   }catch(e){
-   msg('teamStatus','Could not send team lock-in. Tap "Lock in team" again to retry.');
+   msg('teamStatus','Could not send team lock-in ('+(e&&e.message?e.message:'network error')+'). Tap "Lock in team" again to retry.');
   }
  }
 }
