@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kelvion R&I Christmas Quiz1</title>
+<title>Kelvion R&I Christmas Quiz</title>
 <style>
 :root{--black:#171717;--yellow:#ffe500;--green:#087443;--red:#c82026;--paper:#f5f5f1;--ink:#1d1d1b;--muted:#687078;--line:#d8d8d2;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif}body:before{content:"";display:block;height:7px;background:repeating-linear-gradient(135deg,var(--red) 0 16px,var(--yellow) 16px 32px,var(--green) 32px 48px,var(--black) 48px 64px)}
@@ -46,7 +46,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 </head>
 <body>
 <header>
- <div><h1>Kelvion R&I Christmas Quiz</h1><p>6 teams · 2 players per phone (12 players)</p></div>
+ <div><h1>Kelvion R&I Christmas Quiz</h1><p>8 teams · 2 players per phone</p></div>
  <div class="row" style="width:auto;flex:0 1 auto">
   <span id="statusBadge" class="badge badge-dark status">Ready</span>
   <button id="homeButton" class="no-grow hidden" type="button">Switch Role</button>
@@ -93,7 +93,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
  <div class="panel">
   <div class="host-top">
    <span id="hostCodeBadge" class="badge badge-dark badge-big">Room code: 484</span>
-   <span id="teamCountBadge" class="badge badge-big">Locked in: 0 / 6 teams</span>
+   <span id="teamCountBadge" class="badge badge-big">Locked in: 0 / 8 teams</span>
   </div>
  </div>
  <nav class="tabs">
@@ -160,7 +160,9 @@ const TEAMS=[
  {id:'emerald',name:'Emerald Green',hex:'#087443'},
  {id:'amber',name:'Amber Gold',hex:'#d97706'},
  {id:'violet',name:'Royal Violet',hex:'#7c3aed'},
- {id:'cyan',name:'Arctic Cyan',hex:'#0891b2'}
+ {id:'cyan',name:'Arctic Cyan',hex:'#0891b2'},
+ {id:'coral',name:'Coral Rose',hex:'#e11d48'},
+ {id:'teal',name:'Teal Slate',hex:'#0d9488'}
 ];
 
 const QUESTIONS=[
