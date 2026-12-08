@@ -1034,3 +1034,99 @@ function renderPlayer(){
   box.innerHTML='<p>Your results will be out soon.</p>'+(p.review?'<p>Thank you for your feedback.</p>':'<div class="option-grid">'+REVIEW.opts.map((o,i)=>'<button type="button" class="option" data-review="'+(i+1)+'">'+(i+1)+'. '+esc(o)+'</button>').join('')+'</div>');
   box.querySelectorAll('[data-review]').forEach(b=>b.onclick=function(){sendClientCommand({type:'review',clientId:clientId,value:Number(b.dataset.review)});myPlayer.review=Number(b.dataset.review);renderPlayer()});
  }else if(state.phase==='results'){
+  $('playerTitle').textContent='Final results';
+  box.innerHTML='<h3>'+esc(teamName(p.teamId))+' · '+esc(p.names)+'</h3><p>Your score: <strong>'+Number(state.scores[p.teamId]||0)+'</strong>'+(isElim?' · <strong>Eliminated in tie-breaker</strong>':'')+'</p>'+leaderboardHtml();
+ }
+}
+
+function leaderboardHtml(){if(!state||state.phase!=='results')return '';return '<div class="table-wrap"><table><thead><tr><th>Rank</th><th>Team</th><th>Players</th><th>Score</th><th>Status</th></tr></thead><tbody>'+sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+(r.eliminated?'Eliminated':'Active')+'</td></tr>').join('')+'</tbody></table></div>'}
+function renderLeaderboard(){if(!state)return;$('scoresTabReviewSummary').innerHTML=reviewSummaryHtml();$('leaderboardBody').innerHTML=sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+(r.eliminated?'Eliminated':'Active')+'</td><td>'+(r.review?REVIEW.opts[r.review-1]:'—')+'</td></tr>').join('')}
+
+function readEditorForm(){
+ return Array.from(document.querySelectorAll('[data-q]')).map(card=>{
+  const opts=[];for(let k=0;k<4;k++)opts.push(card.querySelector('[data-opt="'+k+'"]').value);
+  return {
+   q:card.querySelector('[data-field="q"]').value,
+   opts:opts,
+   correct:Number(card.querySelector('[data-field="correct"]').value),
+   img:(card.querySelector('[data-field="img"]').value||'').trim(),
+   note:(card.querySelector('[data-field="note"]').value||'').trim()
+  };
+ });
+}
+
+function renderEditor(listOverride){
+ if(!state)return;const list=listOverride||state.questions;
+ $('questionEditor').innerHTML=list.map((q,i)=>{
+  let h='<div class="question-card" data-q="'+i+'"><div class="host-top"><h3>Question '+(i+1)+'</h3><button type="button" class="btn-red no-grow" data-delete="'+i+'">Delete</button></div><label>Question</label><textarea data-field="q">'+esc(q.q)+'</textarea><div class="grid">';
+  for(let k=0;k<4;k++)h+='<div><label>Option '+String.fromCharCode(65+k)+'</label><input data-opt="'+k+'" value="'+esc(q.opts[k])+'"></div>';
+  h+='</div><div class="grid"><div><label>Correct answer</label><select data-field="correct">';
+  for(let k=0;k<4;k++)h+='<option value="'+k+'" '+(q.correct===k?'selected':'')+'>'+String.fromCharCode(65+k)+'</option>';
+  h+='</select></div><div><label>Image URL (optional)</label><input data-field="img" placeholder="https://... or ./photo.jpg" value="'+esc(q.img||'')+'"></div></div>';
+  h+='<label>Follow-up / info note (optional, shown when revealed)</label><input data-field="note" placeholder="Short note or fun fact to show after answer" value="'+esc(q.note||'')+'"></div>';
+  return h;
+ }).join('');
+ $('questionEditor').querySelectorAll('[data-delete]').forEach(btn=>btn.onclick=function(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before starting.');return}const current=readEditorForm();current.splice(Number(btn.dataset.delete),1);renderEditor(current);msg('editorStatus','Question removed. Click "Save questions" to apply.')});
+}
+
+function addQuestion(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be added before starting.');return}const current=readEditorForm();current.push({q:'',opts:['','','',''],correct:0,img:'',note:''});renderEditor(current);msg('editorStatus','New question added at the bottom. Fill it in and click "Save questions".')}
+function saveQuestions(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before starting.');return}const next=readEditorForm();if(!next.length){msg('editorStatus','Keep at least one question in the quiz.');return}if(next.some(q=>!q.q.trim()||q.opts.some(x=>!x.trim()))){msg('editorStatus','Fill in every question and all four options.');return}state.questions=next;broadcast();msg('editorStatus','Questions saved ('+next.length+' total).')}
+function csvExport(){const rows=[['Rank','Team','Players','Score','Status','Review']];sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.eliminated?'Eliminated':'Active',r.review?REVIEW.opts[r.review-1]:'']));const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kelvion-christmas-quiz-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function setTab(name){['liveTab','editTab','scoresTab'].forEach(id=>$(id).classList.toggle('hidden',id!==name+'Tab'));[['liveTabButton','live'],['editTabButton','edit'],['scoresTabButton','scores']].forEach(x=>$(x[0]).classList.toggle('active',x[1]===name))}
+function closeRoom(){if(!confirm('Close this room now? Everyone will disconnect.'))return;const p={type:'closed',ts:Date.now()};saveSharedSnapshot(p);if(hasFirebase())fbPut('/snapshot',p).catch(()=>{});resetToHome()}
+
+document.addEventListener('visibilitychange',function(){
+ if(document.visibilityState==='visible'){
+  if(role==='host')pollHostCommands();
+  else if(role==='player')pollPlayerSnapshot();
+ }
+});
+
+if(typeof BroadcastChannel!=='undefined'){
+ try{
+  bc=new BroadcastChannel('kelvion_quiz_channel_484');
+  bc.onmessage=function(ev){
+   const d=ev&&ev.data;if(!d)return;
+   if(d.type==='client-cmd'&&role==='host')handleHostMessage(d.cmd);
+   else if((d.type==='snapshot'||d.type==='error'||d.type==='closed')&&role==='player')handlePlayerPacket(d);
+  };
+ }catch(e){}
+}
+window.addEventListener('storage',function(ev){
+ if(ev.key!==STORAGE_KEY||!ev.newValue)return;
+ let d=null;try{d=JSON.parse(ev.newValue)}catch(e){return}
+ if(d.type==='client-cmd'&&role==='host')handleHostMessage(d.cmd);
+ else if((d.type==='snapshot'||d.type==='error'||d.type==='closed')&&role==='player')handlePlayerPacket(d);
+});
+
+$('soundButton').onclick=function(){
+ soundEnabled=!soundEnabled;
+ this.textContent=soundEnabled?'🔔 Ping On':'🔇 Ping Off';
+};
+$('joinRoomButton').onclick=joinRoom;
+$('roomCodeInput').oninput=function(){this.value=this.value.replace(/\D/g,'').slice(0,3)};
+$('pinInput').oninput=function(){this.value=this.value.replace(/\D/g,'').slice(0,4)};
+$('roomCodeInput').onkeydown=function(e){if(e.key==='Enter')joinRoom()};
+$('pairNamesInput').oninput=function(){$('claimTeamButton').disabled=!selectedTeam||!this.value.trim()};
+$('pairNamesInput').onkeydown=function(e){if(e.key==='Enter'&&!$('claimTeamButton').disabled)claimTeam()};
+$('claimTeamButton').onclick=claimTeam;
+$('startTrialButton').onclick=startTrialQuestion;
+$('startRealQuizButton').onclick=startRealQuiz;
+$('nextButton').onclick=advance;
+$('publishButton').onclick=publishResults;
+$('startTieButton').onclick=startTieBreaker;
+$('nextTieButton').onclick=nextTieBreaker;
+$('addQuestionButton').onclick=addQuestion;
+$('saveQuestionsButton').onclick=saveQuestions;
+$('restartRoomButton').onclick=restartRoom;
+$('closeRoomButton').onclick=closeRoom;
+$('exportButton').onclick=csvExport;
+$('liveTabButton').onclick=function(){setTab('live')};
+$('editTabButton').onclick=function(){renderEditor();setTab('edit')};
+$('scoresTabButton').onclick=function(){renderLeaderboard();setTab('scores')};
+$('homeButton').onclick=function(){if(role==='host'||role==='player'){if(!confirm('Return to role selection and disconnect?'))return}resetToHome()};
+
+status('Ready');
+</script>
+</body>
+</html>
