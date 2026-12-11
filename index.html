@@ -39,6 +39,7 @@ input,textarea,select{width:100%}.code-input{max-width:190px;letter-spacing:.12e
 .rules-list{margin:0;padding-left:20px;color:var(--ink)}
 .rules-list li{margin:7px 0}
 .banner-real{margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#eaf6ee;border:1px solid var(--green);color:#075b34;font-weight:700}
+.banner-warn{margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#fff2e7;border:1px solid #d77420;color:#7b3d00;font-weight:700}
 .banner-ping{margin:10px 0 14px;padding:12px 14px;border-radius:10px;background:#fdecec;border:2px solid var(--red);color:#8e1217;font-weight:700;animation:pulsePing .7s ease 3}
 @keyframes pulsePing{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}
 .chart-box{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fafafa}
@@ -48,6 +49,11 @@ input,textarea,select{width:100%}.code-input{max-width:190px;letter-spacing:.12e
 .bar-fill{height:100%;background:#2563eb;border-radius:999px;transition:width .2s ease;min-width:0}
 .bar-fill.correct{background:var(--green)}
 .bar-val{font-size:.88rem;font-weight:700;white-space:nowrap;color:var(--ink)}
+.tie-results-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.tie-res-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.tie-res-card.right{border-left:5px solid var(--green);background:#f2fbf5}
+.tie-res-card.wrong{border-left:5px solid var(--red);background:#fdf3f3}
+.tie-res-card.safe-miss{border-left:5px solid #d77420;background:#fff8f1}
 .review-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0 16px}
 .review-card{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fafafa}
 .hidden{display:none!important}.small{font-size:.9rem}.muted{color:var(--muted)}.host-top{display:flex;justify-content:space-between;gap:9px;align-items:center;flex-wrap:wrap}
@@ -64,7 +70,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
 </head>
 <body>
 <header>
- <div><h1>Welcome to Kelvion R&I Christmas Quiz By Burak and Venkatesh</h1><p>8 teams · 2 players per phone</p></div>
+ <div><h1>Kelvion R&I Christmas Quiz</h1><p>8 teams · 2 players per phone</p></div>
  <div class="row" style="width:auto;flex:0 1 auto">
   <button id="soundButton" class="no-grow" type="button" title="Toggle ping sound">🔔 Ping On</button>
   <span id="statusBadge" class="badge badge-dark status">Ready</span>
@@ -83,7 +89,7 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="joinStatus" class="small" aria-live="polite"></p>
  </div>
  <div class="panel conductor-compact-panel">
-  <h2>Conductor - Stay away from here </h2>
+  <h2>Conductor</h2>
   <p>Enter PIN to open Room 484.</p>
   <form id="hostForm" class="row" onsubmit="event.preventDefault(); openHost();">
    <input id="pinInput" class="code-input" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" autocomplete="off">
@@ -127,11 +133,13 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="stageSubtitle">Start when your teams are ready.</p>
   <div id="hostPingBanner" class="banner-ping hidden" aria-live="assertive"></div>
   <div id="hostQuestionArea"></div>
+
   <div id="tieContenderPicker" class="panel hidden" style="margin:12px 0;padding:14px;background:#fafaf7">
- <h4>Select Tie-Breaker Contenders (Others can still watch)</h4>
- <p class="small">Checked teams can answer and win the tie-breaker. Unchecked teams watch as spectators.</p>
- <div id="tieContenderList" class="row"></div>
- </div>
+   <h4>Select Tie-Breaker Contenders (Others can still watch)</h4>
+   <p class="small">Checked teams can answer (+100 pts per right answer) and win the tie-breaker. Unchecked teams watch as spectators.</p>
+   <div id="tieContenderList" class="row"></div>
+  </div>
+
   <div class="row">
    <button id="startTrialButton" class="btn-green" type="button">Start trial question</button>
    <button id="startRealQuizButton" class="btn-green hidden" type="button">Start real quiz (Q1)</button>
@@ -211,33 +219,26 @@ const TRIAL_QUESTION={
  note:''
 };
 
-// Edit questions permanently here in index.html on GitHub:
-// - q: question text
-// - opts: answer strings
-// - correct: index of right answer
-// - img: optional image URL (leave '' if none)
-// - note: optional short follow-up / info note shown when answer is revealed (leave '' if none)
 const QUESTIONS=[
-{q:'Some wooden boards around you came from an old cowshed. Why did the Wirtshaus team originally visit that farm?',opts:['To buy regional meat','To find excellent potatoes','To meet a local beer producer'],correct:1,img:'',note:'They went looking for potatoes and came back with a cowshed. That is what we call scope expansion!'},
+{q:'Kelvion’s patent portfolio currently contains approximately how many patent applications/documents in total?',opts:['184','198','206','221'],correct:2,img:'',note:'206 patents! Apparently, we protect more than just our weekends.'},
+{q:'What is the purpose of Kelvion Yellow?',opts:['To highlight important content','To represent heat and high temperatures','To warn when something needs attention'],correct:0,img:'',note:'Yellow means important! Although it also makes everything look a little more sunny.'},
+{q:'Put the top 3 most recurring technical words from the last 5 GPHE NextGen sprints in the correct order.',opts:['Geometry → Simulation → Meshing','Simulation → Geometry → Meshing','Meshing → Simulation → Geometry'],correct:2,img:'',note:'Meshing wins! Because apparently, even our simulations need a good network.'},
+{q:'What does BCS in the new BCS 950 plate in the CDU project stand for?',opts:['Big Cool Stuff','Burak’s Cooling Solution','Brazed Cooling System','No one knows'],correct:3,img:'',note:'Nobody knows! But Big Cool Stuff sounds like a perfectly good explanation.'},
+{q:'What came first?',opts:['First plate heat exchanger patent — 1878','Hannover 96 — 1896','Sarstedt railway station opened — 1857','FC Schalke 04 — 1904'],correct:2,img:'',note:'Sarstedt had trains before plate heat exchangers had patents. Logistics first, innovation later!'},
 {q:'How much beer was consumed at Oktoberfest 2026?',opts:['1.9 million liters','4.2 million liters','6.7 million liters','10.3 million liters'],correct:2,img:'',note:'6.7 million liters! Imagine the heat exchanger needed to cool all that beer.'},
-{q:'Which of these happened first?',opts:['First plate heat exchanger patent','Hannover 96 founded','Sarstedt railway station opened','FC Schalke 04 founded'],correct:2,img:'',note:'Sarstedt had trains before plate heat exchangers had patents. Logistics first, innovation later!'},
-{q:'Approximately how many active, granted patents does Kelvion hold?',opts:['112','132','195'],correct:2,img:'',note:'195 active, granted patents! Apparently, we protect more than just our weekends.'},
-{q:'How many plants are there in SAR room 1.02 (Entwicklung/ Konstruktion)?',opts:['4','5','6'],correct:1,img:'',note:'Five plants! At least something in the development department is growing without a project plan.'},
-{q:"What does BCS stand for in Kelvion's new BCS 950 plate in the CDU project?",opts:['Big Cool Stuff',"Burak's Cooling Solution",'Brazed Cooling System','Brazed Chevron Standard'],correct:3,img:'',note:'Brazed Chevron Standard! Although Big Cool Stuff would have been a great marketing name.'},
-{q:"According to Kelvion's official Vision & Values guidelines, which of the following is NOT one of the company's five core values?",opts:['Transparent','Innovative','Customer driven','Lead by example'],correct:1,img:'',note:'Innovative is not on the official list. But that does not mean we should stop innovating!'},
-{q:'How did DTI respond to our concerns about poor measurement quality?',opts:['Just use the data without uncertainty calculations','Pay more money to repeat measurements with better sensors','We never promised high measurement quality','All of the above'],correct:3,img:'',note:'All three! Apparently, uncertainty was not just in the measurements.'},
-{q:'Which technical term was mentioned most often in NextGen daily meetings over the last 5 sprints?',opts:['Geometry','Simulation','Meshing'],correct:2,img:'',note:'Meshing wins! Because apparently, even our simulations need a good network.'},
+{q:'For HAYABUSA 1.0, what was the targeted improvement in performance?',opts:['≥ 2%','≥ 5%','≥ 10%','As much as possible'],correct:2,img:'',note:'At least 10%! Because even a peregrine falcon needs a performance upgrade.'},
+{q:'How many PBIs have been worked on in 24 NextGen sprints over 2 years?',opts:['124','196','268','342'],correct:2,img:'',note:'268 PBIs in 24 sprints! That is more than 11 per sprint. No wonder we need coffee.'},
 {q:'What does Hayabusa mean in Japanese?',opts:['Samurai sword','Peregrine falcon','Strong wind','Heat exchanger'],correct:1,img:'',note:'Peregrine falcon! One of the fastest birds in the world. A fitting name for an ambitious project.'},
-{q:'What was the targeted performance improvement for HAYABUSA 1.0?',opts:['At least 2%','At least 5%','At least 10%','As much as possible!'],correct:2,img:'',note:'At least 10%! Because even a peregrine falcon needs a performance upgrade.'},
-{q:'What does this graph show?',opts:['Number of PBIs completed in the last 5 NextGen sprints','Number of slides presented in the last 5 NextGen sprint reviews','Average daily meeting attendance in the NextGen project over the last 5 weeks'],correct:1,img:'',note:'Sprint review slides! Sometimes presenting the progress feels like a sprint of its own.'},
-{q:'Who made this optimistic statement during a NextGen sprint review when CFD results deviated by 40% from experimental measurements? "A 40% deviation isn’t necessarily bad. It just means we have 40% room for improvement!"',opts:['Sepehr Foroushani','Pratishtha Dixit','Kai Pecka','Stefan Ziegler'],correct:3,img:'',note:'Stefan Ziegler! Turning a 40% deviation into a 40% opportunity. That is engineering optimism at its finest!'},
-{q:'When is the NextGen project officially scheduled to end?',opts:['31 December 2026','16 December 2026','Never. NextGen will live forever in our hearts'],correct:0,img:'',note:'31 December 2026! The project may end, but the memories, simulations and open discussions will live forever.'}
+{q:'What does this plot represent?',opts:['Number of PBI tasks completed in the last 5 sprints','Number of slides from the last 5 sprint reviews','Average number of attendees at daily meetings over the last 5 weeks'],correct:1,img:'',note:'Sprint review slides! Sometimes presenting the progress feels like a sprint of its own.'},
+{q:'Some of the wooden boards around you came from an old cowshed in the Lüneburger Heide. Why did the Wirtshaus Hannover team originally visit that farm?',opts:['To buy regional meat','They heard the farm grew excellent potatoes','To meet a local beer producer'],correct:1,img:'',note:'They went looking for potatoes and came back with a cowshed. That is what we call scope expansion!'},
+{q:'How did the Danish Technological Institute respond to our questions about poor measurement quality?',opts:['Use the data without uncertainty calculations','Pay more to repeat experiments with better sensors','They never promised high-precision experiments','All three responses'],correct:3,img:'',note:'All three! Apparently, uncertainty was not just in the measurements.'},
+{q:'How was GBS1000M designed?',opts:['Gut feeling','Literature review, calculations, simulations and experimental validation','Magic','Both gut feeling and magic'],correct:3,img:'',note:'Gut feeling and magic! Sometimes the best engineering tools are the ones you cannot find in the toolbox.'}
 ];
 
 const TIEBREAKER_QUESTIONS=[
-{q:'Tie-Breaker 1 (Sudden Death): How many PBIs did NextGen work on across 24 sprints (2 years)?',opts:['196','224','268','342'],correct:2,img:'',note:'268 PBIs in 24 sprints! That is more than 11 per sprint. No wonder we need coffee!'},
-{q:'Tie-Breaker 2 (Sudden Death): In heat transfer, what does LMTD stand for?',opts:['Log Mean Temperature Difference','Linear Mass Thermal Density','Low Melt Turbine Design','Load Limit Temperature Drop'],correct:0,img:'',note:'Log Mean Temperature Difference! A small abbreviation doing a lot of thermal work.'},
-{q:'Tie-Breaker 3 (Sudden Death): Which of these is a traditional Bavarian baked good?',opts:['Brezn / Pretzel','Croissant','Bagel','Churro'],correct:0,img:'',note:'Brezn! Because no Bavarian quiz is complete without one.'}
+ {q:'Tie-Breaker 1 (Sudden Death): Which Bavarian river flows right past Munich?',opts:['Isar','Elbe','Weser','Spree'],correct:0,img:'',note:'Wrong answers are eliminated immediately in sudden death!'},
+ {q:'Tie-Breaker 2 (Sudden Death): In heat transfer, what does LMTD stand for?',opts:['Log Mean Temperature Difference','Linear Mass Thermal Density','Low Melt Turbine Design','Load Limit Temperature Drop'],correct:0,img:'',note:''},
+ {q:'Tie-Breaker 3 (Sudden Death): Which of these is a traditional Bavarian baked good?',opts:['Brezn / Pretzel','Croissant','Bagel','Churro'],correct:0,img:'',note:''}
 ];
 
 const REVIEW={q:"How's the quiz organized so far?",opts:['Good','Too good','Excellent','Unbelievable']};
@@ -297,7 +298,7 @@ function rulesCardHtml(){
   '<li><strong>No going back:</strong> Questions advance in order with the conductor—you cannot return to previous questions.</li>'+
   '<li><strong>Ungraded trial question:</strong> The warm-up question at the start does not count toward your score (0 points) until the conductor announces that the real quiz starts now.</li>'+
   '<li><strong>Scoring:</strong> Each graded question has one correct answer worth <strong>100 points</strong>.</li>'+
-  '<li><strong>Sudden-death tie-breaker:</strong> If triggered after results, up to 3 tie-breaker questions run—anyone answering wrong is removed automatically and pinged.</li>'+
+  '<li><strong>Sudden-death tie-breaker:</strong> If triggered after results, up to 3 tie-breaker questions run—selected contenders earn +100 pts per right answer, and wrong answers are removed automatically.</li>'+
   '</ol></div>';
 }
 
@@ -354,8 +355,11 @@ function initialState(existingQuestions){
   questions:existingQuestions?JSON.parse(JSON.stringify(existingQuestions)):JSON.parse(JSON.stringify(QUESTIONS)),
   tieQuestions:JSON.parse(JSON.stringify(TIEBREAKER_QUESTIONS.slice(0,3))),
   scores:Object.fromEntries(TEAMS.map(t=>[t.id,0])),
+  tieContenders:{},
   eliminatedTeams:{},
   lastRemovedTeams:[],
+  tieRoundResults:[],
+  tieWipeout:false,
   pingEvent:null,
   answerCounts:[0,0,0,0],
   trialCounts:[0,0,0,0],
@@ -365,9 +369,37 @@ function initialState(existingQuestions){
  };
 }
 
+function getSelectedContenderIds(){
+ const boxes=document.querySelectorAll('[data-tie-contender]');
+ if(!boxes.length){
+  const locked=lockedInPlayers().map(p=>p.teamId);
+  const topScore=Math.max(0,...locked.map(id=>Number(state.scores[id]||0)));
+  const topIds=locked.filter(id=>Number(state.scores[id]||0)===topScore);
+  return topIds.length?topIds:locked;
+ }
+ return Array.from(boxes).filter(cb=>cb.checked).map(cb=>cb.dataset.tieContender);
+}
+
+function renderTieContenderPicker(){
+ const picker=$('tieContenderPicker');
+ const list=$('tieContenderList');
+ if(!picker||!list||!state)return;
+ const show=state.phase==='results';
+ picker.classList.toggle('hidden',!show);
+ if(!show)return;
+ const locked=lockedInPlayers();
+ const topScore=Math.max(0,...locked.map(p=>Number(state.scores[p.teamId]||0)));
+ const existing=state.tieContenders&&Object.keys(state.tieContenders).length?state.tieContenders:null;
+ list.innerHTML=locked.map(p=>{
+  const checked=existing?!!existing[p.teamId]:(Number(state.scores[p.teamId]||0)===topScore||(locked.length===1));
+  return '<label class="badge" style="cursor:pointer;border-color:'+teamHex(p.teamId)+'"><input type="checkbox" data-tie-contender="'+esc(p.teamId)+'" style="width:auto;min-height:auto;margin:0 4px 0 0" '+(checked?'checked':'')+'> '+esc(teamName(p.teamId))+' ('+esc(p.names)+' · '+Number(state.scores[p.teamId]||0)+' pts)</label>';
+ }).join('');
+}
+
 function activeTiePlayers(){
  const elim=(state&&state.eliminatedTeams)||{};
- return Object.values(players).filter(p=>p.teamId&&!elim[p.teamId]);
+ const cont=(state&&state.tieContenders)||{};
+ return Object.values(players).filter(p=>p.teamId&&cont[p.teamId]&&!elim[p.teamId]);
 }
 
 function computeOptionCounts(mode){
@@ -376,6 +408,7 @@ function computeOptionCounts(mode){
   (state&&state.tieQuestions&&state.tieQuestions[state.tieIndex]&&state.tieQuestions[state.tieIndex].opts?state.tieQuestions[state.tieIndex].opts.length:4);
  const counts=Array(len).fill(0);
  const elim=(state&&state.eliminatedTeams)||{};
+ const cont=(state&&state.tieContenders)||{};
  Object.values(players).forEach(p=>{
   if(!p||!p.teamId)return;
   if(mode==='trial'){
@@ -383,7 +416,7 @@ function computeOptionCounts(mode){
   }else if(mode==='question'&&p.answers){
    const v=p.answers[state.qIndex];
    if(isValidChoice(v,len))counts[v]++;
-  }else if(mode==='tie'&&!elim[p.teamId]&&p.tieAnswers){
+  }else if(mode==='tie'&&cont[p.teamId]&&!elim[p.teamId]&&p.tieAnswers){
    const v=p.tieAnswers[state.tieIndex];
    if(isValidChoice(v,len))counts[v]++;
   }
@@ -403,6 +436,17 @@ function answerChartHtml(opts,counts,correctIdx,labelPrefix){
    const isCorrect=correctIdx!==null&&correctIdx!==undefined&&i===correctIdx;
    return '<div class="bar-row"><strong>'+String.fromCharCode(65+i)+'</strong><div class="bar-track"><div class="bar-fill '+(isCorrect?'correct':'')+'" style="width:'+pct+'%"></div></div><span class="bar-val">'+c+' team'+(c===1?'':'s')+(isCorrect?' · ✓':'')+'</span></div>';
   }).join('')+'</div>';
+}
+
+function tieRoundResultsHtml(results,opts){
+ if(!Array.isArray(results)||!results.length)return '';
+ return '<div class="chart-box"><div class="chart-title">Contender Breakdown (Who Answered Right / Wrong)</div><div class="tie-results-grid">'+
+  results.map(r=>{
+   const choiceText=isValidChoice(r.chosen,opts.length)?(String.fromCharCode(65+r.chosen)+'. '+opts[r.chosen]):'No answer';
+   const cls=r.correct?'right':(r.removed?'wrong':'safe-miss');
+   const statusText=r.correct?'✅ Right (+100 pts)':(r.removed?'❌ Wrong (Removed)':'⚠️ Wrong (Kept in due to all-miss)');
+   return '<div class="tie-res-card '+cls+'" style="border-top:3px solid '+teamHex(r.teamId)+'"><strong>'+esc(teamName(r.teamId))+'</strong> <span class="small muted">('+esc(r.names)+')</span><div class="small" style="margin-top:4px">Picked: <strong>'+esc(choiceText)+'</strong></div><div class="small" style="margin-top:3px;font-weight:700">'+statusText+'</div></div>';
+  }).join('')+'</div></div>';
 }
 
 function publicState(){
@@ -606,9 +650,10 @@ function handleHostMessage(d,skipBroadcast){
  }
  if(d.type==='tie-answer'){
   const elim=(state.eliminatedTeams)||{};
+  const cont=(state.tieContenders)||{};
   const tqObj=state.tieQuestions&&state.tieQuestions[state.tieIndex];
   const tqLen=tqObj&&tqObj.opts?tqObj.opts.length:4;
-  if(state.phase!=='tie'||Number(d.tieIndex)!==state.tieIndex||!p.teamId||elim[p.teamId]||(p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen)))return;
+  if(state.phase!=='tie'||Number(d.tieIndex)!==state.tieIndex||!p.teamId||!cont[p.teamId]||elim[p.teamId]||(p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen)))return;
   const ans=Number(d.answer);
   if(!isValidChoice(ans,tqLen))return;
   p.tieAnswers=p.tieAnswers||{};p.tieAnswers[state.tieIndex]=ans;if(!skipBroadcast)broadcast();return;
@@ -756,9 +801,10 @@ async function updatePlayerAnswer(answer){
 
 async function updatePlayerTieAnswer(answer){
  const elim=(state&&state.eliminatedTeams)||{};
+ const cont=(state&&state.tieContenders)||{};
  const tqObj=state&&state.tieQuestions&&state.tieQuestions[state.tieIndex];
  const tqLen=tqObj&&tqObj.opts?tqObj.opts.length:4;
- if(!state||state.phase!=='tie'||elim[myPlayer.teamId]||!isValidChoice(answer,tqLen))return;
+ if(!state||state.phase!=='tie'||!cont[myPlayer.teamId]||elim[myPlayer.teamId]||!isValidChoice(answer,tqLen))return;
  myPlayer.tieAnswers=myPlayer.tieAnswers||{};
  if(isValidChoice(myPlayer.tieAnswers[state.tieIndex],tqLen))return;
  const cmd={type:'tie-answer',clientId:clientId,tieIndex:state.tieIndex,answer:answer};
@@ -827,9 +873,14 @@ async function publishResults(){
 async function startTieBreaker(){
  if(!state||state.phase!=='results')return;
  if(!state.tieQuestions||!state.tieQuestions.length){alert('No tie-breaker questions configured.');return}
+ const chosenIds=getSelectedContenderIds();
+ if(!chosenIds.length){alert('Select at least one team to contend in the tie-breaker.');return}
  Object.keys(players).forEach(cid=>{players[cid].tieAnswers={}});
+ state.tieContenders=Object.fromEntries(chosenIds.map(id=>[id,true]));
  state.eliminatedTeams={};
  state.lastRemovedTeams=[];
+ state.tieRoundResults=[];
+ state.tieWipeout=false;
  state.tieIndex=0;
  state.phase='tie';
  state.revealedCorrect=null;
@@ -843,22 +894,39 @@ async function revealTieBreaker(){
  if(!state||state.phase!=='tie')return;
  const tq=state.tieQuestions[state.tieIndex];
  const elim=Object.assign({},state.eliminatedTeams||{});
- const activePlayers=Object.values(players).filter(p=>p&&p.teamId&&!elim[p.teamId]);
+ const cont=state.tieContenders||{};
+ const scores=Object.assign({},state.scores);
+ const activePlayers=Object.values(players).filter(p=>p&&p.teamId&&cont[p.teamId]&&!elim[p.teamId]);
  const wrongNow=[];
+ const roundResults=[];
  activePlayers.forEach(p=>{
   const chosen=p.tieAnswers?p.tieAnswers[state.tieIndex]:undefined;
-  if(!isValidChoice(chosen,tq.opts.length)||chosen!==tq.correct){
-   if(!wrongNow.includes(p.teamId))wrongNow.push(p.teamId);
+  const isRight=isValidChoice(chosen,tq.opts.length)&&chosen===tq.correct;
+  if(isRight){
+   scores[p.teamId]=(scores[p.teamId]||0)+100;
+  }else if(!wrongNow.includes(p.teamId)){
+   wrongNow.push(p.teamId);
   }
+  roundResults.push({
+   teamId:p.teamId,
+   names:p.names,
+   chosen:isValidChoice(chosen,tq.opts.length)?chosen:null,
+   correct:isRight,
+   removed:false
+  });
  });
  const wipeout=activePlayers.length>0&&wrongNow.length===activePlayers.length;
  const removedNow=wipeout?[]:wrongNow;
  removedNow.forEach(tid=>{elim[tid]=true});
+ roundResults.forEach(r=>{if(removedNow.includes(r.teamId))r.removed=true});
+ state.scores=scores;
  state.eliminatedTeams=elim;
  state.lastRemovedTeams=removedNow;
+ state.tieRoundResults=roundResults;
+ state.tieWipeout=wipeout;
  state.answerCounts=computeOptionCounts('tie');
  state.revealedCorrect=tq.correct;
- state.revealedNote=wipeout?'Everyone missed! Nobody is eliminated—moving to the next tie-breaker.':(tq.note||'');
+ state.revealedNote=wipeout?'Everyone missed! Nobody is eliminated—click Next tie-breaker to continue.':(tq.note||'');
  state.phase='tie-reveal';
  if(removedNow.length){
   const namesList=removedNow.map(id=>teamName(id)).join(', ');
@@ -869,6 +937,14 @@ async function revealTieBreaker(){
    playerMsg:'Wrong answer in Sudden Death! Your team has been eliminated from the tie-breaker.'
   };
   triggerPing(state.pingEvent.id,state.pingEvent.hostMsg,state.pingEvent.playerMsg);
+ }else if(wipeout){
+  state.pingEvent={
+   id:'tie-wipeout-'+state.tieIndex+'-'+Date.now(),
+   teamIds:activePlayers.map(p=>p.teamId),
+   hostMsg:'All contenders missed Tie-Breaker '+(state.tieIndex+1)+'! Nobody eliminated.',
+   playerMsg:'Everyone missed this round! All contenders stay in for the next tie-breaker.'
+  };
+  triggerPing(state.pingEvent.id,state.pingEvent.hostMsg,state.pingEvent.playerMsg);
  }else{
   state.pingEvent=null;
  }
@@ -877,9 +953,13 @@ async function revealTieBreaker(){
 
 async function nextTieBreaker(){
  if(!state||state.phase!=='tie-reveal')return;
- const remaining=TEAMS.filter(t=>lockedInPlayers().some(p=>p.teamId===t.id)&&!(state.eliminatedTeams||{})[t.id]);
+ const elim=state.eliminatedTeams||{};
+ const cont=state.tieContenders||{};
+ const remaining=TEAMS.filter(t=>lockedInPlayers().some(p=>p.teamId===t.id)&&cont[t.id]&&!elim[t.id]);
  state.revealedCorrect=null;
  state.revealedNote='';
+ state.tieRoundResults=[];
+ state.tieWipeout=false;
  state.answerCounts=[0,0,0,0];
  if(remaining.length<=1||state.tieIndex+1>=state.tieQuestions.length){
   state.phase='results';
@@ -902,18 +982,24 @@ function answersCount(){
 }
 function tieAnswersCount(){
  const elim=(state&&state.eliminatedTeams)||{};
+ const cont=(state&&state.tieContenders)||{};
  const tqObj=state&&state.tieQuestions&&state.tieQuestions[state.tieIndex];
  const tqLen=tqObj&&tqObj.opts?tqObj.opts.length:4;
- return Object.values(players).filter(p=>p.teamId&&!elim[p.teamId]&&p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen)).length;
+ return Object.values(players).filter(p=>p.teamId&&cont[p.teamId]&&!elim[p.teamId]&&p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen)).length;
 }
 
 function sortedScores(){
  const elim=(state&&state.eliminatedTeams)||{};
+ const cont=(state&&state.tieContenders)||{};
+ const hasTieMode=Object.keys(cont).length>0;
  return TEAMS.map(t=>{
   const p=role==='host'?Object.values(players).find(x=>x.teamId===t.id):null;
   const name=p?p.names:(state&&state.teamNames&&state.teamNames[t.id])||'—';
-  return {team:t.id,name:name,score:Number(state&&state.scores&&state.scores[t.id]||0),eliminated:!!elim[t.id],review:p&&p.review||0};
- }).sort((a,b)=>(Number(a.eliminated)-Number(b.eliminated))||b.score-a.score||a.name.localeCompare(b.name));
+  const isContender=!hasTieMode||!!cont[t.id];
+  const isElim=!!elim[t.id];
+  const statusLabel=isElim?'Eliminated':(!isContender?'Spectator':'Active');
+  return {team:t.id,name:name,score:Number(state&&state.scores&&state.scores[t.id]||0),eliminated:isElim,contender:isContender,statusLabel:statusLabel,review:p&&p.review||0};
+ }).sort((a,b)=>(Number(a.eliminated)-Number(b.eliminated))||(Number(!a.contender)-Number(!b.contender))||b.score-a.score||a.name.localeCompare(b.name));
 }
 
 function reviewSummaryHtml(){
@@ -932,8 +1018,8 @@ function phaseText(){
  if(state.phase==='question')return 'Question '+(state.qIndex+1)+' / '+state.questions.length+' · '+answersCount()+' / '+lockedInPlayers().length+' answered';
  if(state.phase==='reveal')return 'Answer revealed to everyone · Scores updated';
  if(state.phase==='review')return 'Feedback round · Final review visible to conductor only.';
- if(state.phase==='tie')return 'Tie-Breaker '+(state.tieIndex+1)+' / '+state.tieQuestions.length+' (Sudden Death) · '+tieAnswersCount()+' / '+activeTiePlayers().length+' active teams answered';
- if(state.phase==='tie-reveal')return 'Tie-Breaker '+(state.tieIndex+1)+' answer revealed · Wrong answers removed';
+ if(state.phase==='tie')return 'Tie-Breaker '+(state.tieIndex+1)+' / '+state.tieQuestions.length+' (Sudden Death) · '+tieAnswersCount()+' / '+activeTiePlayers().length+' contenders answered';
+ if(state.phase==='tie-reveal')return 'Tie-Breaker '+(state.tieIndex+1)+' answer revealed · +100 pts for right answers';
  return 'Results published.';
 }
 
@@ -942,8 +1028,8 @@ function renderLiveScoreFeed(){
  feed.innerHTML=sortedScores().map((r,i)=>{
   const locked=role==='host'&&Object.values(players).some(x=>x.teamId===r.team);
   const baseLabel=r.name!=='—'?r.name:(locked?'Locked in':'Not locked in yet');
-  const label=r.eliminated?baseLabel+' · Eliminated':baseLabel;
-  return '<div class="feed-item" style="border-left:5px solid '+teamHex(r.team)+';opacity:'+(r.eliminated?'.6':'1')+'"><div><strong>#'+(i+1)+' '+esc(teamName(r.team))+'</strong><div class="small muted">'+esc(label)+'</div></div><strong>'+r.score+' pts</strong></div>';
+  const suffix=r.eliminated?' · Eliminated':(!r.contender?' · Spectator':'');
+  return '<div class="feed-item" style="border-left:5px solid '+teamHex(r.team)+';opacity:'+(r.eliminated?'.6':'1')+'"><div><strong>#'+(i+1)+' '+esc(teamName(r.team))+'</strong><div class="small muted">'+esc(baseLabel+suffix)+'</div></div><strong>'+r.score+' pts</strong></div>';
  }).join('');
 }
 
@@ -981,16 +1067,30 @@ function renderHost(){
  }else if(tq&&(state.phase==='tie'||state.phase==='tie-reveal')){
   const tqCounts=state.phase==='tie'?computeOptionCounts('tie'):(state.answerCounts||computeOptionCounts('tie'));
   const revealedIdx=state.phase==='tie-reveal'?tq.correct:null;
-  const removedMsg=(state.lastRemovedTeams&&state.lastRemovedTeams.length)?'<div class="banner-ping">Removed in this round: '+esc(state.lastRemovedTeams.map(id=>teamName(id)).join(', '))+'</div>':'';
+  let roundBanner='';
+  if(state.phase==='tie-reveal'){
+   if(state.tieWipeout){
+    roundBanner='<div class="banner-warn">⚠️ Everyone missed! Nobody is eliminated—click Next tie-breaker to continue.</div>';
+   }else if(state.lastRemovedTeams&&state.lastRemovedTeams.length){
+    roundBanner='<div class="banner-ping">❌ Removed in this round: '+esc(state.lastRemovedTeams.map(id=>teamName(id)).join(', '))+'</div>';
+   }else{
+    roundBanner='<div class="banner-real">✅ All active contenders answered right (+100 pts each)!</div>';
+   }
+  }
   const activeTieNote=state.phase==='tie-reveal'?(tq.note||state.revealedNote||''):'';
-  area.innerHTML='<div class="badge badge-elim" style="margin-bottom:8px">Sudden Death · Wrong answer = Removed</div>'+(state.phase==='tie-reveal'?removedMsg:'')+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(tq.opts,tqCounts,revealedIdx,'Active Tie-Breaker Teams ('+tqCounts.reduce((a,b)=>a+b,0)+' responded)')+noteHtml(activeTieNote);
+  const breakdown=state.phase==='tie-reveal'?tieRoundResultsHtml(state.tieRoundResults,tq.opts):'';
+  area.innerHTML='<div class="badge badge-elim" style="margin-bottom:8px">Sudden Death · Right = +100 pts · Wrong = Removed</div>'+roundBanner+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+breakdown+answerChartHtml(tq.opts,tqCounts,revealedIdx,'Active Contenders ('+tqCounts.reduce((a,b)=>a+b,0)+' responded)')+noteHtml(activeTieNote);
  }else if(state.phase==='results'){
   const elim=state.eliminatedTeams||{};
-  const survivors=TEAMS.filter(t=>lockedInPlayers().some(p=>p.teamId===t.id)&&!elim[t.id]);
-  if(Object.keys(elim).length){
-   area.innerHTML='<div class="banner-real">Tie-breaker complete! Remaining team(s): '+(survivors.length?esc(survivors.map(t=>t.name).join(', ')):'None')+'</div>';
+  const cont=state.tieContenders||{};
+  const hasTieMode=Object.keys(cont).length>0;
+  const survivors=TEAMS.filter(t=>lockedInPlayers().some(p=>p.teamId===t.id)&&(!hasTieMode||cont[t.id])&&!elim[t.id]);
+  if(Object.keys(elim).length||hasTieMode){
+   area.innerHTML='<div class="banner-real">Tie-breaker status · Remaining contender(s): '+(survivors.length?esc(survivors.map(t=>t.name).join(', ')):'None')+'</div>';
   }
  }
+
+ renderTieContenderPicker();
 
  const showReview=state.phase==='review'||state.phase==='results';
  $('hostFinalReviewBox').classList.toggle('hidden',!showReview);
@@ -1008,10 +1108,13 @@ function renderHost(){
  next.textContent=state.qIndex+1<state.questions.length?'Next question':'Start feedback';
 
  const elim=state.eliminatedTeams||{};
+ const cont=state.tieContenders||{};
+ const hasTieMode=Object.keys(cont).length>0;
  $('hostTeams').innerHTML=TEAMS.map(t=>{
   const p=Object.values(players).find(x=>x.teamId===t.id);
   const isElim=!!elim[t.id];
-  return '<span class="badge '+(isElim?'badge-elim':(p?'':'badge-warn'))+'" style="margin:3px;border-color:'+t.hex+'">'+esc(t.name)+': '+(p?(isElim?'❌ '+esc(p.names):'🔒 '+esc(p.names)):'Open')+'</span>';
+  const isSpec=p&&hasTieMode&&!cont[t.id];
+  return '<span class="badge '+(isElim?'badge-elim':(p?'':'badge-warn'))+'" style="margin:3px;border-color:'+t.hex+'">'+esc(t.name)+': '+(p?(isElim?'❌ '+esc(p.names):(isSpec?'👀 '+esc(p.names):'🔒 '+esc(p.names))):'Open')+'</span>';
  }).join('');
  renderLiveScoreFeed();renderLeaderboard();
 }
@@ -1027,6 +1130,7 @@ function renderPlayer(){
  if(!p||!p.teamId){$('playerTitle').textContent='Choose your team';return}
 
  const isElim=!!((state.eliminatedTeams||{})[p.teamId]);
+ const isContender=!!((state.tieContenders||{})[p.teamId]);
  if(state.phase==='lobby'){
   $('playerTitle').textContent='You are locked in — read the rules below';
   box.innerHTML='<p>Your team is locked in. Sit tight until the conductor starts the trial or the real quiz.</p>'+rulesCardHtml();
@@ -1053,19 +1157,30 @@ function renderPlayer(){
   const tq=state.tieQuestions&&state.tieQuestions[state.tieIndex];
   const tqLen=tq&&tq.opts?tq.opts.length:4;
   $('playerTitle').textContent='Tie-Breaker '+(state.tieIndex+1)+' / '+state.tieQuestions.length+' · Sudden Death';
-  if(isElim){
-   box.innerHTML='<div class="badge badge-elim" style="margin-bottom:8px">Removed from Sudden Death</div><p>Your team was eliminated in an earlier tie-breaker round. Watching live progress below.</p>'+answerChartHtml(tq.opts,state.answerCounts,null,'Active Tie-Breaker Teams ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)');
+  if(!isContender){
+   box.innerHTML='<div class="badge badge-dark" style="margin-bottom:8px">Spectator · Watching Tie-Breaker</div><h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option">'+String.fromCharCode(65+i)+'. '+esc(o)+'</div>').join('')+'</div><p class="small">You are watching the tie-breaker as a spectator (not contending for the tie-breaker win).</p>'+answerChartHtml(tq.opts,state.answerCounts,null,'Active Contenders ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)');
+  }else if(isElim){
+   box.innerHTML='<div class="badge badge-elim" style="margin-bottom:8px">Removed from Sudden Death</div><h3>'+esc(tq.q)+'</h3><p>Your team was eliminated in an earlier tie-breaker round. Watching live progress below.</p>'+answerChartHtml(tq.opts,state.answerCounts,null,'Active Contenders ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)');
   }else{
    const answered=p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen);
-   box.innerHTML='<div class="badge badge-warn" style="margin-bottom:8px">Sudden Death · Wrong answer removes you</div><h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<button type="button" class="option" data-tie-answer="'+i+'" '+(answered?'disabled':'')+'>'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')+'</div><p class="small">'+(answered?'Tie-breaker answer locked in. Wait for the reveal.':'Choose carefully—a wrong answer eliminates you immediately!')+'</p>'+answerChartHtml(tq.opts,state.answerCounts,null,'Active Tie-Breaker Teams ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)');
+   box.innerHTML='<div class="badge badge-warn" style="margin-bottom:8px">Sudden Death · Right = +100 pts · Wrong = Removed</div><h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<button type="button" class="option" data-tie-answer="'+i+'" '+(answered?'disabled':'')+'>'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')+'</div><p class="small">'+(answered?'Tie-breaker answer locked in. Wait for the reveal.':'Choose carefully—a wrong answer eliminates you immediately!')+'</p>'+answerChartHtml(tq.opts,state.answerCounts,null,'Active Contenders ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)');
    box.querySelectorAll('[data-tie-answer]').forEach(b=>b.onclick=()=>updatePlayerTieAnswer(Number(b.dataset.tieAnswer)));
   }
  }else if(state.phase==='tie-reveal'){
   const tq=state.tieQuestions&&state.tieQuestions[state.tieIndex];
   const revealedIdx=state.revealedCorrect!==null&&state.revealedCorrect!==undefined?state.revealedCorrect:null;
   $('playerTitle').textContent='Tie-Breaker '+(state.tieIndex+1)+' · Result';
-  const statusNote=isElim?'<div class="banner-ping">Your team was removed in this sudden-death round.</div>':'<div class="banner-real">Your team survives this sudden-death round!</div>';
-  box.innerHTML=statusNote+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(tq.opts,state.answerCounts,revealedIdx,'Active Tie-Breaker Teams ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)')+noteHtml(tq.note||state.revealedNote||'');
+  let statusNote='';
+  if(!isContender){
+   statusNote='<div class="badge badge-dark" style="margin-bottom:8px">Spectator · Watching Tie-Breaker</div>';
+  }else if(state.tieWipeout){
+   statusNote='<div class="banner-warn">⚠️ Everyone missed! Nobody is eliminated—stay ready for the next tie-breaker.</div>';
+  }else if(isElim){
+   statusNote='<div class="banner-ping">❌ Your team was removed in this sudden-death round.</div>';
+  }else{
+   statusNote='<div class="banner-real">✅ Your team answered right (+100 pts) and survives!</div>';
+  }
+  box.innerHTML=statusNote+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+tieRoundResultsHtml(state.tieRoundResults,tq.opts)+answerChartHtml(tq.opts,state.answerCounts,revealedIdx,'Active Contenders ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)')+noteHtml(tq.note||state.revealedNote||'');
  }else if(state.phase==='review'){
   $('playerTitle').textContent=REVIEW.q;
   box.innerHTML='<p>Your results will be out soon.</p>'+(p.review?'<p>Thank you for your feedback.</p>':'<div class="option-grid">'+REVIEW.opts.map((o,i)=>'<button type="button" class="option" data-review="'+(i+1)+'">'+(i+1)+'. '+esc(o)+'</button>').join('')+'</div>');
@@ -1076,8 +1191,8 @@ function renderPlayer(){
  }
 }
 
-function leaderboardHtml(){if(!state||state.phase!=='results')return '';return '<div class="table-wrap"><table><thead><tr><th>Rank</th><th>Team</th><th>Players</th><th>Score</th><th>Status</th></tr></thead><tbody>'+sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+(r.eliminated?'Eliminated':'Active')+'</td></tr>').join('')+'</tbody></table></div>'}
-function renderLeaderboard(){if(!state)return;$('scoresTabReviewSummary').innerHTML=reviewSummaryHtml();$('leaderboardBody').innerHTML=sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+(r.eliminated?'Eliminated':'Active')+'</td><td>'+(r.review?REVIEW.opts[r.review-1]:'—')+'</td></tr>').join('')}
+function leaderboardHtml(){if(!state||state.phase!=='results')return '';return '<div class="table-wrap"><table><thead><tr><th>Rank</th><th>Team</th><th>Players</th><th>Score</th><th>Status</th></tr></thead><tbody>'+sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+esc(r.statusLabel)+'</td></tr>').join('')+'</tbody></table></div>'}
+function renderLeaderboard(){if(!state)return;$('scoresTabReviewSummary').innerHTML=reviewSummaryHtml();$('leaderboardBody').innerHTML=sortedScores().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamName(r.team))+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+esc(r.statusLabel)+'</td><td>'+(r.review?REVIEW.opts[r.review-1]:'—')+'</td></tr>').join('')}
 
 function readEditorForm(){
  return Array.from(document.querySelectorAll('[data-q]')).map(card=>{
@@ -1108,7 +1223,7 @@ function renderEditor(listOverride){
 
 function addQuestion(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be added before starting.');return}const current=readEditorForm();current.push({q:'',opts:['','','',''],correct:0,img:'',note:''});renderEditor(current);msg('editorStatus','New question added at the bottom. Fill it in and click "Save questions".')}
 function saveQuestions(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before starting.');return}const next=readEditorForm();if(!next.length){msg('editorStatus','Keep at least one question in the quiz.');return}if(next.some(q=>!q.q.trim()||q.opts.some(x=>!x.trim()))){msg('editorStatus','Fill in every question and all options.');return}state.questions=next;broadcast();msg('editorStatus','Questions saved ('+next.length+' total).')}
-function csvExport(){const rows=[['Rank','Team','Players','Score','Status','Review']];sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.eliminated?'Eliminated':'Active',r.review?REVIEW.opts[r.review-1]:'']));const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kelvion-christmas-quiz-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function csvExport(){const rows=[['Rank','Team','Players','Score','Status','Review']];sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.statusLabel,r.review?REVIEW.opts[r.review-1]:'']));const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kelvion-christmas-quiz-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function setTab(name){['liveTab','editTab','scoresTab'].forEach(id=>$(id).classList.toggle('hidden',id!==name+'Tab'));[['liveTabButton','live'],['editTabButton','edit'],['scoresTabButton','scores']].forEach(x=>$(x[0]).classList.toggle('active',x[1]===name))}
 function closeRoom(){if(!confirm('Close this room now? Everyone will disconnect.'))return;const p={type:'closed',ts:Date.now()};saveSharedSnapshot(p);if(hasFirebase())fbPut('/snapshot',p).catch(()=>{});resetToHome()}
 
