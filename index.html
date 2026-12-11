@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kelvion R&I Christmas Quiz1</title>
+<title>Kelvion R&I Christmas Quiz</title>
 <style>
 :root{--black:#171717;--yellow:#ffe500;--green:#087443;--red:#c82026;--paper:#f5f5f1;--ink:#1d1d1b;--muted:#687078;--line:#d8d8d2;--card:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif}body:before{content:"";display:block;height:7px;background:repeating-linear-gradient(135deg,var(--red) 0 16px,var(--yellow) 16px 32px,var(--green) 32px 48px,var(--black) 48px 64px)}
@@ -33,7 +33,7 @@ input,textarea,select{width:100%}.code-input{max-width:190px;letter-spacing:.12e
 .team-choice{color:#fff;border:0;min-height:64px;text-align:left}.team-choice.selected{outline:4px solid var(--yellow);outline-offset:2px}
 .option{display:block;width:100%;text-align:left;margin:8px 0;background:#fafafa}.option.correct{border-color:var(--green);background:#eaf6ee}
 .q-img{display:block;max-width:100%;max-height:260px;width:auto;border-radius:12px;border:1px solid var(--line);margin:10px 0 14px;object-fit:contain;background:#fafafa}
-.note-box{margin-top:12px;padding:11px 14px;border-radius:10px;background:#f8fafc;border-left:4px solid var(--yellow);color:var(--ink);font-size:.95rem}
+.note-box{margin-top:12px;padding:12px 14px;border-radius:10px;background:#fffbe6;border:1px solid #e6d34c;border-left:5px solid var(--yellow);color:var(--ink);font-size:.98rem;font-weight:600}
 .rules-box{margin-top:14px;padding:16px 18px;border-radius:12px;background:#fafaf7;border:1px solid var(--line);border-left:5px solid var(--green)}
 .rules-box h3{margin:0 0 8px;font-size:1.05rem;color:var(--ink)}
 .rules-list{margin:0;padding-left:20px;color:var(--ink)}
@@ -208,12 +208,12 @@ const TRIAL_QUESTION={
 
 // Edit questions permanently here in index.html on GitHub:
 // - q: question text
-// - opts: 4 answer strings
-// - correct: index 0..3
+// - opts: answer strings
+// - correct: index of right answer
 // - img: optional image URL (leave '' if none)
 // - note: optional short follow-up / info note shown when answer is revealed (leave '' if none)
 const QUESTIONS=[
-{q:'Kelvion’s patent portfolio currently contains approximately how many patent applications/documents in total?',opts:['201','112','185','206'],correct:3,img:'',note:'206 patents! Apparently, we protect more than just our weekends.'},
+{q:'Kelvion’s patent portfolio currently contains approximately how many patent applications/documents in total?',opts:['184','198','206','221'],correct:2,img:'',note:'206 patents! Apparently, we protect more than just our weekends.'},
 {q:'What is the purpose of Kelvion Yellow?',opts:['To highlight important content','To represent heat and high temperatures','To warn when something needs attention'],correct:0,img:'',note:'Yellow means important! Although it also makes everything look a little more sunny.'},
 {q:'Put the top 3 most recurring technical words from the last 5 GPHE NextGen sprints in the correct order.',opts:['Geometry → Simulation → Meshing','Simulation → Geometry → Meshing','Meshing → Simulation → Geometry'],correct:2,img:'',note:'Meshing wins! Because apparently, even our simulations need a good network.'},
 {q:'What does BCS in the new BCS 950 plate in the CDU project stand for?',opts:['Big Cool Stuff','Burak’s Cooling Solution','Brazed Cooling System','No one knows'],correct:3,img:'',note:'Nobody knows! But Big Cool Stuff sounds like a perfectly good explanation.'},
@@ -228,8 +228,6 @@ const QUESTIONS=[
 {q:'How was GBS1000M designed?',opts:['Gut feeling','Literature review, calculations, simulations and experimental validation','Magic','Both gut feeling and magic'],correct:3,img:'',note:'Gut feeling and magic! Sometimes the best engineering tools are the ones you cannot find in the toolbox.'}
 ];
 
-// Up to 3 sudden-death tie-breaker questions after results are published.
-// Anyone who answers wrong (or doesn't answer when revealed) is removed automatically.
 const TIEBREAKER_QUESTIONS=[
  {q:'Tie-Breaker 1 (Sudden Death): Which Bavarian river flows right past Munich?',opts:['Isar','Elbe','Weser','Spree'],correct:0,img:'',note:'Wrong answers are eliminated immediately in sudden death!'},
  {q:'Tie-Breaker 2 (Sudden Death): In heat transfer, what does LMTD stand for?',opts:['Log Mean Temperature Difference','Linear Mass Thermal Density','Low Melt Turbine Design','Load Limit Temperature Drop'],correct:0,img:'',note:''},
@@ -245,8 +243,8 @@ function msg(id,s){const el=$(id);if(el)el.textContent=s||''}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function safeImgUrl(u){const s=String(u||'').trim();if(!s)return '';if(/^https?:\/\//i.test(s)||s.startsWith('./')||s.startsWith('../'))return s;return ''}
 function imgHtml(url,alt){const u=safeImgUrl(url);if(!u)return '';return '<img class="q-img" src="'+esc(u)+'" alt="'+esc(alt||'Question image')+'" loading="lazy">'}
-function noteHtml(note){const n=String(note||'').trim();if(!n)return '';return '<div class="note-box">'+esc(n)+'</div>'}
-function isValidChoice(v){return typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=3}
+function noteHtml(note){const n=String(note||'').trim();if(!n)return '';return '<div class="note-box">💡 '+esc(n)+'</div>'}
+function isValidChoice(v,maxLen){const upper=typeof maxLen==='number'&&maxLen>0?maxLen-1:3;return typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=upper}
 
 function playPingSound(){
  if(!soundEnabled)return;
@@ -367,25 +365,28 @@ function activeTiePlayers(){
 }
 
 function computeOptionCounts(mode){
- const counts=[0,0,0,0];
+ const len=mode==='trial'?(state&&state.trial&&state.trial.opts?state.trial.opts.length:4):
+  mode==='question'?(state&&state.questions&&state.questions[state.qIndex]&&state.questions[state.qIndex].opts?state.questions[state.qIndex].opts.length:4):
+  (state&&state.tieQuestions&&state.tieQuestions[state.tieIndex]&&state.tieQuestions[state.tieIndex].opts?state.tieQuestions[state.tieIndex].opts.length:4);
+ const counts=Array(len).fill(0);
  const elim=(state&&state.eliminatedTeams)||{};
  Object.values(players).forEach(p=>{
   if(!p||!p.teamId)return;
   if(mode==='trial'){
-   if(isValidChoice(p.trialAnswer))counts[p.trialAnswer]++;
+   if(isValidChoice(p.trialAnswer,len))counts[p.trialAnswer]++;
   }else if(mode==='question'&&p.answers){
    const v=p.answers[state.qIndex];
-   if(isValidChoice(v))counts[v]++;
+   if(isValidChoice(v,len))counts[v]++;
   }else if(mode==='tie'&&!elim[p.teamId]&&p.tieAnswers){
    const v=p.tieAnswers[state.tieIndex];
-   if(isValidChoice(v))counts[v]++;
+   if(isValidChoice(v,len))counts[v]++;
   }
  });
  return counts;
 }
 
 function answerChartHtml(opts,counts,correctIdx,labelPrefix){
- const safeCounts=Array.isArray(counts)&&counts.length===4?counts:[0,0,0,0];
+ const safeCounts=Array.isArray(counts)&&counts.length===opts.length?counts:Array(opts.length).fill(0);
  const total=safeCounts.reduce((a,b)=>a+b,0);
  const maxVal=Math.max(1,...safeCounts);
  const heading=labelPrefix||(total+' locked-in team'+(total===1?'':'s')+' responded');
@@ -583,22 +584,27 @@ function handleHostMessage(d,skipBroadcast){
   if(!skipBroadcast)broadcast();return;
  }
  if(d.type==='trial-answer'){
-  if(state.phase!=='trial'||!p.teamId||isValidChoice(p.trialAnswer))return;
+  const tLen=state.trial&&state.trial.opts?state.trial.opts.length:4;
+  if(state.phase!=='trial'||!p.teamId||isValidChoice(p.trialAnswer,tLen))return;
   const ans=Number(d.answer);
-  if(!isValidChoice(ans))return;
+  if(!isValidChoice(ans,tLen))return;
   p.trialAnswer=ans;if(!skipBroadcast)broadcast();return;
  }
  if(d.type==='answer'){
-  if(state.phase!=='question'||Number(d.qIndex)!==state.qIndex||!p.teamId||isValidChoice(p.answers&&p.answers[state.qIndex]))return;
+  const qObj=state.questions&&state.questions[state.qIndex];
+  const qLen=qObj&&qObj.opts?qObj.opts.length:4;
+  if(state.phase!=='question'||Number(d.qIndex)!==state.qIndex||!p.teamId||(p.answers&&isValidChoice(p.answers[state.qIndex],qLen)))return;
   const ans=Number(d.answer);
-  if(!isValidChoice(ans))return;
+  if(!isValidChoice(ans,qLen))return;
   p.answers=p.answers||{};p.answers[state.qIndex]=ans;if(!skipBroadcast)broadcast();return;
  }
  if(d.type==='tie-answer'){
   const elim=(state.eliminatedTeams)||{};
-  if(state.phase!=='tie'||Number(d.tieIndex)!==state.tieIndex||!p.teamId||elim[p.teamId]||isValidChoice(p.tieAnswers&&p.tieAnswers[state.tieIndex]))return;
+  const tqObj=state.tieQuestions&&state.tieQuestions[state.tieIndex];
+  const tqLen=tqObj&&tqObj.opts?tqObj.opts.length:4;
+  if(state.phase!=='tie'||Number(d.tieIndex)!==state.tieIndex||!p.teamId||elim[p.teamId]||(p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen)))return;
   const ans=Number(d.answer);
-  if(!isValidChoice(ans))return;
+  if(!isValidChoice(ans,tqLen))return;
   p.tieAnswers=p.tieAnswers||{};p.tieAnswers[state.tieIndex]=ans;if(!skipBroadcast)broadcast();return;
  }
  if(d.type==='review'&&state.phase==='review'){
@@ -718,7 +724,8 @@ async function claimTeam(){
 }
 
 async function updatePlayerTrialAnswer(answer){
- if(!state||state.phase!=='trial'||!isValidChoice(answer)||isValidChoice(myPlayer.trialAnswer))return;
+ const tLen=state&&state.trial&&state.trial.opts?state.trial.opts.length:4;
+ if(!state||state.phase!=='trial'||!isValidChoice(answer,tLen)||isValidChoice(myPlayer.trialAnswer,tLen))return;
  const cmd={type:'trial-answer',clientId:clientId,answer:answer};
  myPlayer.trialAnswer=answer;
  state.trialCounts=computeOptionCounts('trial');
@@ -728,9 +735,11 @@ async function updatePlayerTrialAnswer(answer){
 }
 
 async function updatePlayerAnswer(answer){
- if(!state||state.phase!=='question'||!isValidChoice(answer))return;
+ const qObj=state&&state.questions&&state.questions[state.qIndex];
+ const qLen=qObj&&qObj.opts?qObj.opts.length:4;
+ if(!state||state.phase!=='question'||!isValidChoice(answer,qLen))return;
  myPlayer.answers=myPlayer.answers||{};
- if(isValidChoice(myPlayer.answers[state.qIndex]))return;
+ if(isValidChoice(myPlayer.answers[state.qIndex],qLen))return;
  const cmd={type:'answer',clientId:clientId,qIndex:state.qIndex,answer:answer};
  myPlayer.answers[state.qIndex]=answer;
  state.answerCounts=computeOptionCounts('question');
@@ -741,9 +750,11 @@ async function updatePlayerAnswer(answer){
 
 async function updatePlayerTieAnswer(answer){
  const elim=(state&&state.eliminatedTeams)||{};
- if(!state||state.phase!=='tie'||elim[myPlayer.teamId]||!isValidChoice(answer))return;
+ const tqObj=state&&state.tieQuestions&&state.tieQuestions[state.tieIndex];
+ const tqLen=tqObj&&tqObj.opts?tqObj.opts.length:4;
+ if(!state||state.phase!=='tie'||elim[myPlayer.teamId]||!isValidChoice(answer,tqLen))return;
  myPlayer.tieAnswers=myPlayer.tieAnswers||{};
- if(isValidChoice(myPlayer.tieAnswers[state.tieIndex]))return;
+ if(isValidChoice(myPlayer.tieAnswers[state.tieIndex],tqLen))return;
  const cmd={type:'tie-answer',clientId:clientId,tieIndex:state.tieIndex,answer:answer};
  myPlayer.tieAnswers[state.tieIndex]=answer;
  state.answerCounts=computeOptionCounts('tie');
@@ -830,7 +841,7 @@ async function revealTieBreaker(){
  Object.values(players).forEach(p=>{
   if(!p||!p.teamId||elim[p.teamId])return;
   const chosen=p.tieAnswers?p.tieAnswers[state.tieIndex]:undefined;
-  if(!isValidChoice(chosen)||chosen!==tq.correct){
+  if(!isValidChoice(chosen,tq.opts.length)||chosen!==tq.correct){
    elim[p.teamId]=true;
    if(!removedNow.includes(p.teamId))removedNow.push(p.teamId);
   }
@@ -872,11 +883,20 @@ async function nextTieBreaker(){
  await broadcast();
 }
 
-function trialAnswersCount(){return Object.values(players).filter(p=>p.teamId&&isValidChoice(p.trialAnswer)).length}
-function answersCount(){return Object.values(players).filter(p=>p.teamId&&p.answers&&isValidChoice(p.answers[state.qIndex])).length}
+function trialAnswersCount(){
+ const tLen=state&&state.trial&&state.trial.opts?state.trial.opts.length:4;
+ return Object.values(players).filter(p=>p.teamId&&isValidChoice(p.trialAnswer,tLen)).length;
+}
+function answersCount(){
+ const qObj=state&&state.questions&&state.questions[state.qIndex];
+ const qLen=qObj&&qObj.opts?qObj.opts.length:4;
+ return Object.values(players).filter(p=>p.teamId&&p.answers&&isValidChoice(p.answers[state.qIndex],qLen)).length;
+}
 function tieAnswersCount(){
  const elim=(state&&state.eliminatedTeams)||{};
- return Object.values(players).filter(p=>p.teamId&&!elim[p.teamId]&&p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex])).length;
+ const tqObj=state&&state.tieQuestions&&state.tieQuestions[state.tieIndex];
+ const tqLen=tqObj&&tqObj.opts?tqObj.opts.length:4;
+ return Object.values(players).filter(p=>p.teamId&&!elim[p.teamId]&&p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen)).length;
 }
 
 function sortedScores(){
@@ -946,14 +966,16 @@ function renderHost(){
   const banner=state.justStartedReal?'<div class="banner-real">The real quiz starts now!</div>':'';
   const qCounts=state.phase==='question'?computeOptionCounts('question'):(state.answerCounts||computeOptionCounts('question'));
   const revealedIdx=state.phase==='reveal'?q.correct:null;
-  area.innerHTML=banner+'<h3>'+esc(q.q)+'</h3>'+imgHtml(q.img,q.q)+'<div class="option-grid">'+q.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(q.opts,qCounts,revealedIdx)+(state.phase==='reveal'?noteHtml(q.note):'');
+  const activeNote=state.phase==='reveal'?(q.note||state.revealedNote||''):'';
+  area.innerHTML=banner+'<h3>'+esc(q.q)+'</h3>'+imgHtml(q.img,q.q)+'<div class="option-grid">'+q.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(q.opts,qCounts,revealedIdx)+noteHtml(activeNote);
  }else if(state.phase==='review'){
   area.innerHTML='<h3>'+esc(REVIEW.q)+'</h3><p>'+esc(REVIEW.opts.join(' · '))+'</p>';
  }else if(tq&&(state.phase==='tie'||state.phase==='tie-reveal')){
   const tqCounts=state.phase==='tie'?computeOptionCounts('tie'):(state.answerCounts||computeOptionCounts('tie'));
   const revealedIdx=state.phase==='tie-reveal'?tq.correct:null;
   const removedMsg=(state.lastRemovedTeams&&state.lastRemovedTeams.length)?'<div class="banner-ping">Removed in this round: '+esc(state.lastRemovedTeams.map(id=>teamName(id)).join(', '))+'</div>':'';
-  area.innerHTML='<div class="badge badge-elim" style="margin-bottom:8px">Sudden Death · Wrong answer = Removed</div>'+(state.phase==='tie-reveal'?removedMsg:'')+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(tq.opts,tqCounts,revealedIdx,'Active Tie-Breaker Teams ('+tqCounts.reduce((a,b)=>a+b,0)+' responded)')+(state.phase==='tie-reveal'?noteHtml(tq.note):'');
+  const activeTieNote=state.phase==='tie-reveal'?(tq.note||state.revealedNote||''):'';
+  area.innerHTML='<div class="badge badge-elim" style="margin-bottom:8px">Sudden Death · Wrong answer = Removed</div>'+(state.phase==='tie-reveal'?removedMsg:'')+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(tq.opts,tqCounts,revealedIdx,'Active Tie-Breaker Teams ('+tqCounts.reduce((a,b)=>a+b,0)+' responded)')+noteHtml(activeTieNote);
  }else if(state.phase==='results'){
   const elim=state.eliminatedTeams||{};
   const survivors=TEAMS.filter(t=>lockedInPlayers().some(p=>p.teamId===t.id)&&!elim[t.id]);
@@ -1001,12 +1023,15 @@ function renderPlayer(){
   $('playerTitle').textContent='You are locked in — read the rules below';
   box.innerHTML='<p>Your team is locked in. Sit tight until the conductor starts the trial or the real quiz.</p>'+rulesCardHtml();
  }else if(state.phase==='trial'&&state.trial){
-  const answered=isValidChoice(p.trialAnswer);
+  const tLen=state.trial.opts?state.trial.opts.length:4;
+  const answered=isValidChoice(p.trialAnswer,tLen);
   $('playerTitle').textContent='Trial Question · Not Graded';
   box.innerHTML='<p class="small"><strong>Not graded (0 points)</strong> — just a warm-up before the real quiz. Once selected, your choice cannot be changed.</p><h3>'+esc(state.trial.q)+'</h3>'+imgHtml(state.trial.img,state.trial.q)+'<div class="option-grid">'+state.trial.opts.map((o,i)=>'<button type="button" class="option" data-trial-answer="'+i+'" '+(answered?'disabled':'')+'>'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')+'</div><p class="small">'+(answered?'Response locked in. Wait for the conductor to start the real quiz.':'Pick one option (cannot be changed after tapping).')+'</p>'+answerChartHtml(state.trial.opts,state.trialCounts,null);
   box.querySelectorAll('[data-trial-answer]').forEach(b=>b.onclick=()=>updatePlayerTrialAnswer(Number(b.dataset.trialAnswer)));
  }else if(state.phase==='question'){
-  const q=state.questions[state.qIndex],answered=p.answers&&isValidChoice(p.answers[state.qIndex]);
+  const q=state.questions[state.qIndex];
+  const qLen=q&&q.opts?q.opts.length:4;
+  const answered=p.answers&&isValidChoice(p.answers[state.qIndex],qLen);
   const banner=state.justStartedReal?'<div class="banner-real">The real quiz starts now!</div>':'';
   $('playerTitle').textContent='Question '+(state.qIndex+1)+' / '+state.questions.length;
   box.innerHTML=banner+'<h3>'+esc(q.q)+'</h3>'+imgHtml(q.img,q.q)+'<div class="option-grid">'+q.opts.map((o,i)=>'<button type="button" class="option" data-answer="'+i+'" '+(answered?'disabled':'')+'>'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')+'</div><p class="small">'+(answered?'Answer locked in (cannot be changed; no going back). Wait for the conductor.':'Choose one answer—once selected, it cannot be changed.')+'</p>'+answerChartHtml(q.opts,state.answerCounts,null);
@@ -1015,14 +1040,15 @@ function renderPlayer(){
   const q=state.questions[state.qIndex];
   const revealedIdx=state.revealedCorrect!==null&&state.revealedCorrect!==undefined?state.revealedCorrect:null;
   $('playerTitle').textContent='Question '+(state.qIndex+1)+' · Answer Revealed';
-  box.innerHTML='<h3>'+esc(q.q)+'</h3>'+imgHtml(q.img,q.q)+'<div class="option-grid">'+q.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(q.opts,state.answerCounts,revealedIdx)+noteHtml(state.revealedNote||q.note);
+  box.innerHTML='<h3>'+esc(q.q)+'</h3>'+imgHtml(q.img,q.q)+'<div class="option-grid">'+q.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(q.opts,state.answerCounts,revealedIdx)+noteHtml(q.note||state.revealedNote||'');
  }else if(state.phase==='tie'){
   const tq=state.tieQuestions&&state.tieQuestions[state.tieIndex];
+  const tqLen=tq&&tq.opts?tq.opts.length:4;
   $('playerTitle').textContent='Tie-Breaker '+(state.tieIndex+1)+' / '+state.tieQuestions.length+' · Sudden Death';
   if(isElim){
    box.innerHTML='<div class="badge badge-elim" style="margin-bottom:8px">Removed from Sudden Death</div><p>Your team was eliminated in an earlier tie-breaker round. Watching live progress below.</p>'+answerChartHtml(tq.opts,state.answerCounts,null,'Active Tie-Breaker Teams ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)');
   }else{
-   const answered=p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex]);
+   const answered=p.tieAnswers&&isValidChoice(p.tieAnswers[state.tieIndex],tqLen);
    box.innerHTML='<div class="badge badge-warn" style="margin-bottom:8px">Sudden Death · Wrong answer removes you</div><h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<button type="button" class="option" data-tie-answer="'+i+'" '+(answered?'disabled':'')+'>'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')+'</div><p class="small">'+(answered?'Tie-breaker answer locked in. Wait for the reveal.':'Choose carefully—a wrong answer eliminates you immediately!')+'</p>'+answerChartHtml(tq.opts,state.answerCounts,null,'Active Tie-Breaker Teams ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)');
    box.querySelectorAll('[data-tie-answer]').forEach(b=>b.onclick=()=>updatePlayerTieAnswer(Number(b.dataset.tieAnswer)));
   }
@@ -1031,7 +1057,7 @@ function renderPlayer(){
   const revealedIdx=state.revealedCorrect!==null&&state.revealedCorrect!==undefined?state.revealedCorrect:null;
   $('playerTitle').textContent='Tie-Breaker '+(state.tieIndex+1)+' · Result';
   const statusNote=isElim?'<div class="banner-ping">Your team was removed in this sudden-death round.</div>':'<div class="banner-real">Your team survives this sudden-death round!</div>';
-  box.innerHTML=statusNote+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(tq.opts,state.answerCounts,revealedIdx,'Active Tie-Breaker Teams ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)')+noteHtml(state.revealedNote||tq.note);
+  box.innerHTML=statusNote+'<h3>'+esc(tq.q)+'</h3>'+imgHtml(tq.img,tq.q)+'<div class="option-grid">'+tq.opts.map((o,i)=>'<div class="option '+(revealedIdx===i?'correct':'')+'">'+String.fromCharCode(65+i)+'. '+esc(o)+(revealedIdx===i?' ✓':'')+'</div>').join('')+'</div>'+answerChartHtml(tq.opts,state.answerCounts,revealedIdx,'Active Tie-Breaker Teams ('+state.answerCounts.reduce((a,b)=>a+b,0)+' responded)')+noteHtml(tq.note||state.revealedNote||'');
  }else if(state.phase==='review'){
   $('playerTitle').textContent=REVIEW.q;
   box.innerHTML='<p>Your results will be out soon.</p>'+(p.review?'<p>Thank you for your feedback.</p>':'<div class="option-grid">'+REVIEW.opts.map((o,i)=>'<button type="button" class="option" data-review="'+(i+1)+'">'+(i+1)+'. '+esc(o)+'</button>').join('')+'</div>');
@@ -1047,7 +1073,7 @@ function renderLeaderboard(){if(!state)return;$('scoresTabReviewSummary').innerH
 
 function readEditorForm(){
  return Array.from(document.querySelectorAll('[data-q]')).map(card=>{
-  const opts=[];for(let k=0;k<4;k++)opts.push(card.querySelector('[data-opt="'+k+'"]').value);
+  const opts=Array.from(card.querySelectorAll('[data-opt]')).map(inp=>inp.value);
   return {
    q:card.querySelector('[data-field="q"]').value,
    opts:opts,
@@ -1062,9 +1088,9 @@ function renderEditor(listOverride){
  if(!state)return;const list=listOverride||state.questions;
  $('questionEditor').innerHTML=list.map((q,i)=>{
   let h='<div class="question-card" data-q="'+i+'"><div class="host-top"><h3>Question '+(i+1)+'</h3><button type="button" class="btn-red no-grow" data-delete="'+i+'">Delete</button></div><label>Question</label><textarea data-field="q">'+esc(q.q)+'</textarea><div class="grid">';
-  for(let k=0;k<4;k++)h+='<div><label>Option '+String.fromCharCode(65+k)+'</label><input data-opt="'+k+'" value="'+esc(q.opts[k])+'"></div>';
+  for(let k=0;k<q.opts.length;k++)h+='<div><label>Option '+String.fromCharCode(65+k)+'</label><input data-opt="'+k+'" value="'+esc(q.opts[k])+'"></div>';
   h+='</div><div class="grid"><div><label>Correct answer</label><select data-field="correct">';
-  for(let k=0;k<4;k++)h+='<option value="'+k+'" '+(q.correct===k?'selected':'')+'>'+String.fromCharCode(65+k)+'</option>';
+  for(let k=0;k<q.opts.length;k++)h+='<option value="'+k+'" '+(q.correct===k?'selected':'')+'>'+String.fromCharCode(65+k)+'</option>';
   h+='</select></div><div><label>Image URL (optional)</label><input data-field="img" placeholder="https://... or ./photo.jpg" value="'+esc(q.img||'')+'"></div></div>';
   h+='<label>Follow-up / info note (optional, shown when revealed)</label><input data-field="note" placeholder="Short note or fun fact to show after answer" value="'+esc(q.note||'')+'"></div>';
   return h;
@@ -1073,7 +1099,7 @@ function renderEditor(listOverride){
 }
 
 function addQuestion(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be added before starting.');return}const current=readEditorForm();current.push({q:'',opts:['','','',''],correct:0,img:'',note:''});renderEditor(current);msg('editorStatus','New question added at the bottom. Fill it in and click "Save questions".')}
-function saveQuestions(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before starting.');return}const next=readEditorForm();if(!next.length){msg('editorStatus','Keep at least one question in the quiz.');return}if(next.some(q=>!q.q.trim()||q.opts.some(x=>!x.trim()))){msg('editorStatus','Fill in every question and all four options.');return}state.questions=next;broadcast();msg('editorStatus','Questions saved ('+next.length+' total).')}
+function saveQuestions(){if(!state||state.phase!=='lobby'){msg('editorStatus','Questions can only be edited before starting.');return}const next=readEditorForm();if(!next.length){msg('editorStatus','Keep at least one question in the quiz.');return}if(next.some(q=>!q.q.trim()||q.opts.some(x=>!x.trim()))){msg('editorStatus','Fill in every question and all options.');return}state.questions=next;broadcast();msg('editorStatus','Questions saved ('+next.length+' total).')}
 function csvExport(){const rows=[['Rank','Team','Players','Score','Status','Review']];sortedScores().forEach((r,i)=>rows.push([i+1,teamName(r.team),r.name,r.score,r.eliminated?'Eliminated':'Active',r.review?REVIEW.opts[r.review-1]:'']));const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kelvion-christmas-quiz-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function setTab(name){['liveTab','editTab','scoresTab'].forEach(id=>$(id).classList.toggle('hidden',id!==name+'Tab'));[['liveTabButton','live'],['editTabButton','edit'],['scoresTabButton','scores']].forEach(x=>$(x[0]).classList.toggle('active',x[1]===name))}
 function closeRoom(){if(!confirm('Close this room now? Everyone will disconnect.'))return;const p={type:'closed',ts:Date.now()};saveSharedSnapshot(p);if(hasFirebase())fbPut('/snapshot',p).catch(()=>{});resetToHome()}
