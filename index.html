@@ -127,6 +127,11 @@ textarea{min-height:68px;resize:vertical}.question-card textarea{min-height:58px
   <p id="stageSubtitle">Start when your teams are ready.</p>
   <div id="hostPingBanner" class="banner-ping hidden" aria-live="assertive"></div>
   <div id="hostQuestionArea"></div>
+  <div id="tieContenderPicker" class="panel hidden" style="margin:12px 0;padding:14px;background:#fafaf7">
+ <h4>Select Tie-Breaker Contenders (Others can still watch)</h4>
+ <p class="small">Checked teams can answer and win the tie-breaker. Unchecked teams watch as spectators.</p>
+ <div id="tieContenderList" class="row"></div>
+ </div>
   <div class="row">
    <button id="startTrialButton" class="btn-green" type="button">Start trial question</button>
    <button id="startRealQuizButton" class="btn-green hidden" type="button">Start real quiz (Q1)</button>
@@ -838,20 +843,22 @@ async function revealTieBreaker(){
  if(!state||state.phase!=='tie')return;
  const tq=state.tieQuestions[state.tieIndex];
  const elim=Object.assign({},state.eliminatedTeams||{});
- const removedNow=[];
- Object.values(players).forEach(p=>{
-  if(!p||!p.teamId||elim[p.teamId])return;
+ const activePlayers=Object.values(players).filter(p=>p&&p.teamId&&!elim[p.teamId]);
+ const wrongNow=[];
+ activePlayers.forEach(p=>{
   const chosen=p.tieAnswers?p.tieAnswers[state.tieIndex]:undefined;
   if(!isValidChoice(chosen,tq.opts.length)||chosen!==tq.correct){
-   elim[p.teamId]=true;
-   if(!removedNow.includes(p.teamId))removedNow.push(p.teamId);
+   if(!wrongNow.includes(p.teamId))wrongNow.push(p.teamId);
   }
  });
+ const wipeout=activePlayers.length>0&&wrongNow.length===activePlayers.length;
+ const removedNow=wipeout?[]:wrongNow;
+ removedNow.forEach(tid=>{elim[tid]=true});
  state.eliminatedTeams=elim;
  state.lastRemovedTeams=removedNow;
  state.answerCounts=computeOptionCounts('tie');
  state.revealedCorrect=tq.correct;
- state.revealedNote=tq.note||'';
+ state.revealedNote=wipeout?'Everyone missed! Nobody is eliminated—moving to the next tie-breaker.':(tq.note||'');
  state.phase='tie-reveal';
  if(removedNow.length){
   const namesList=removedNow.map(id=>teamName(id)).join(', ');
